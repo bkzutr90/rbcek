@@ -5,6 +5,19 @@ async function get(url, options) {
 }
 const optional = (url) => get(url).catch(() => null)
 
+// Endpoint users/v1 tidak selalu mengirim bio lagi, jadi coba endpoint profil baru.
+// Bentuk responsnya dibuat defensif: cari field description / about di mana pun.
+async function fetchBio(id) {
+  const data = await get('https://apis.roblox.com/user-profile-api/v1/user/profiles/get-profiles', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ userIds: [id], fields: ['description'] }),
+  }).catch(() => null)
+  const p = data?.profileDetails?.[0]
+  const bio = p?.description ?? p?.names?.description ?? p?.about ?? null
+  return typeof bio === 'string' ? bio : null
+}
+
 export default async function handler(req, res) {
   const username = String(req.query.username || '').trim()
   if (!/^\w{3,20}$/.test(username))
@@ -23,8 +36,9 @@ export default async function handler(req, res) {
       optional(`https://thumbnails.roblox.com/v1/users/${type}?userIds=${id}&size=${size}&format=Png`)
     const count = (type) => optional(`https://friends.roblox.com/v1/users/${id}/${type}/count`)
 
-    const [user, avatar, head, friends, followers, following, groups, history, presence, official, primary, body] = await Promise.all([
+    const [user, newBio, avatar, head, friends, followers, following, groups, history, presence, official, primary, body] = await Promise.all([
       get(`https://users.roblox.com/v1/users/${id}`),
+      fetchBio(id),
       thumb('avatar', '420x420'),
       thumb('avatar-headshot', '150x150'),
       count('friends'),
@@ -47,7 +61,7 @@ export default async function handler(req, res) {
       id,
       name: user.name,
       displayName: user.displayName,
-      description: user.description,
+      description: newBio || user.description || '',
       created: user.created,
       banned: user.isBanned,
       verified: user.hasVerifiedBadge,
