@@ -5,17 +5,17 @@ async function get(url, options) {
 }
 const optional = (url) => get(url).catch(() => null)
 
-// Endpoint users/v1 tidak selalu mengirim bio lagi, jadi coba endpoint profil baru.
-// Bentuk responsnya dibuat defensif: cari field description / about di mana pun.
+// Bio: users/v1 tidak selalu mengirim `description`, jadi ambil dari Open Cloud (`about`).
+// Butuh ROBLOX_API_KEY dengan permission user.advanced:read. Gagal -> null (jatuh ke cadangan).
 async function fetchBio(id) {
-  const data = await get('https://apis.roblox.com/user-profile-api/v1/user/profiles/get-profiles', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ userIds: [id], fields: ['description'] }),
-  }).catch(() => null)
-  const p = data?.profileDetails?.[0]
-  const bio = p?.description ?? p?.names?.description ?? p?.about ?? null
-  return typeof bio === 'string' ? bio : null
+  if (!process.env.ROBLOX_API_KEY) return null
+  const data = await get(`https://apis.roblox.com/cloud/v2/users/${id}`, {
+    headers: { 'x-api-key': process.env.ROBLOX_API_KEY },
+  }).catch((e) => {
+    console.error('Bio Open Cloud gagal', e.status ?? e.message)
+    return null
+  })
+  return typeof data?.about === 'string' ? data.about : null
 }
 
 export default async function handler(req, res) {
