@@ -22,13 +22,13 @@ function accountAge(from) {
   return `${parts.join(' ') || 'Baru dibuat'} (${num(total)} hari)`
 }
 
-// "id_id" -> "Indonesia (Indonesia) · id_id"
+// "id_id" -> "Indonesia" (nama negara dari kode locale)
 function localeName(code) {
   try {
-    const tag = code.replace('_', '-')
-    const name = new Intl.DisplayNames(['id'], { type: 'language' }).of(tag)
-    return name && name !== tag ? `${name} · ${code}` : code
-  } catch { return code }
+    const [lang, region] = code.split(/[_-]/)
+    if (region) return new Intl.DisplayNames(['id'], { type: 'region' }).of(region.toUpperCase())
+    return new Intl.DisplayNames(['id'], { type: 'language' }).of(lang)
+  } catch { return null }
 }
 
 function render(u) {
@@ -54,7 +54,7 @@ function render(u) {
         row('User ID', u.id),
         row('Dibuat', created.toLocaleDateString('id-ID', { dateStyle: 'long' })),
         row('Umur akun', age),
-        u.locale && row('Locale', localeName(u.locale)),
+        u.locale && localeName(u.locale) && row('Lokasi', localeName(u.locale)),
         u.presence != null && row('Status', ['Offline', 'Online', 'Sedang bermain', 'Di Studio'][u.presence] ?? 'Tidak diketahui'),
         u.avatarType && row('Tipe avatar', u.avatarType),
         u.primary && row('Grup utama', u.primary),
