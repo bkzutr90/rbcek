@@ -80,3 +80,13 @@ footer { text-align: center; }
   .features { grid-template-columns: 1fr 1fr; row-gap: 16px; }
   .features li:nth-child(3) { border-left: 0; }
 }
+
+/* Scrollbar tipis dan gelap, tanpa tombol panah bawaan */
+nav, .grid { scrollbar-width: thin; scrollbar-color: #2b4290 transparent; }
+nav::-webkit-scrollbar, .grid::-webkit-scrollbar { width: 8px; height: 8px; }
+nav::-webkit-scrollbar-track, .grid::-webkit-scrollbar-track { background: transparent; }
+nav::-webkit-scrollbar-thumb, .grid::-webkit-scrollbar-thumb { background: #2b4290; border-radius: 99px; border: 2px solid transparent; background-clip: content-box; }
+nav::-webkit-scrollbar-thumb:hover, .grid::-webkit-scrollbar-thumb:hover { background: var(--accent); background-clip: content-box; }
+nav::-webkit-scrollbar-button, .grid::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+.grid { padding-right: 4px; }
+.hint { padding: 28px 0; text-align: center; }
