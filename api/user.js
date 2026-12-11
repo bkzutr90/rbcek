@@ -5,17 +5,17 @@ async function get(url, options) {
 }
 const optional = (url) => get(url).catch(() => null)
 
-// Bio: users/v1 tidak selalu mengirim `description`, jadi ambil dari Open Cloud (`about`).
-// Butuh ROBLOX_API_KEY dengan permission user.advanced:read. Gagal -> null (jatuh ke cadangan).
-async function fetchBio(id) {
+// Bio dan locale: users/v1 tidak selalu mengirim `description`, jadi ambil dari Open Cloud
+// (`about`, `locale`). Butuh ROBLOX_API_KEY dengan permission user.advanced:read.
+// Gagal -> null (bio jatuh ke cadangan users/v1, locale tidak ditampilkan).
+async function fetchCloudUser(id) {
   if (!process.env.ROBLOX_API_KEY) return null
-  const data = await get(`https://apis.roblox.com/cloud/v2/users/${id}`, {
+  return get(`https://apis.roblox.com/cloud/v2/users/${id}`, {
     headers: { 'x-api-key': process.env.ROBLOX_API_KEY },
   }).catch((e) => {
-    console.error('Bio Open Cloud gagal', e.status ?? e.message)
+    console.error('Open Cloud user gagal', e.status ?? e.message)
     return null
   })
-  return typeof data?.about === 'string' ? data.about : null
 }
 
 export default async function handler(req, res) {
@@ -36,9 +36,9 @@ export default async function handler(req, res) {
       optional(`https://thumbnails.roblox.com/v1/users/${type}?userIds=${id}&size=${size}&format=Png`)
     const count = (type) => optional(`https://friends.roblox.com/v1/users/${id}/${type}/count`)
 
-    const [user, newBio, avatar, head, friends, followers, following, groups, history, presence, official, primary, body] = await Promise.all([
+    const [user, cloud, avatar, head, friends, followers, following, groups, history, presence, official, primary, body] = await Promise.all([
       get(`https://users.roblox.com/v1/users/${id}`),
-      fetchBio(id),
+      fetchCloudUser(id),
       thumb('avatar', '420x420'),
       thumb('avatar-headshot', '150x150'),
       count('friends'),
@@ -61,7 +61,8 @@ export default async function handler(req, res) {
       id,
       name: user.name,
       displayName: user.displayName,
-      description: newBio || user.description || '',
+      description: (typeof cloud?.about === 'string' && cloud.about) || user.description || '',
+      locale: typeof cloud?.locale === 'string' ? cloud.locale : null,
       created: user.created,
       banned: user.isBanned,
       verified: user.hasVerifiedBadge,
