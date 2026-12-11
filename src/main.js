@@ -122,7 +122,8 @@ function tabbed(u) {
     buttons.forEach((b, i) => b.setAttribute('aria-pressed', Object.keys(TABS)[i] === type))
     panel.replaceChildren((cache[type] ??= build(type)))
   }
-  open('groups')
+  // Tidak ada tab yang dibuka otomatis: biarkan pengguna yang memilih
+  panel.append(el('p', { className: 'muted hint', textContent: 'Pilih salah satu tab di atas untuk melihat isinya.' }))
   return { node: el('div', { className: 'tabs' }, nav, panel), open }
 }
 
