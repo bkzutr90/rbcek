@@ -1,6 +1,14 @@
+import { cloudReady, cloudFriends } from './_cloud.js'
+
+export const config = { maxDuration: 60 }
+
 const R = (sub) => `https://${sub}.roblox.com`
 async function get(url, options) {
-  const r = await fetch(url, { ...options, signal: AbortSignal.timeout(7000) })
+  // Cookie akun cadangan hanya dikirim ke friends.roblox.com, tidak pernah ke browser
+  const cookie = process.env.ROBLOX_COOKIE
+  const headers = { ...options?.headers }
+  if (cookie && url.startsWith(`${R('friends')}/`)) headers.Cookie = `.ROBLOSECURITY=${cookie}`
+  const r = await fetch(url, { ...options, headers, signal: AbortSignal.timeout(7000) })
   if (!r.ok) throw Object.assign(new Error(url), { status: r.status })
   return r.json()
 }
@@ -11,6 +19,17 @@ async function images(path, key, ids, size) {
 }
 
 async function people(id, type, cursor) {
+  if (type === 'friends' && cloudReady()) {
+    const all = await cloudFriends(id)
+    const start = Number(cursor) || 0
+    const page = all.slice(start, start + 50)
+    const img = await images('users/avatar-headshot', 'userIds', page.map((u) => u.id), '150x150')
+    return {
+      next: start + 50 < all.length ? String(start + 50) : null,
+      items: page.map((u) => ({ title: u.displayName, sub: '@' + u.name, user: u.name, image: img[u.id] })),
+    }
+  }
+
   let ids, next
   if (type === 'friends') {
     const all = (await get(`${R('friends')}/v1/users/${id}/friends`)).data
@@ -82,9 +101,10 @@ export default async function handler(req, res) {
     res.setHeader('Cache-Control', 's-maxage=120')
     res.status(200).json(data)
   } catch (e) {
-    const error =
-      e.status === 429 ? 'Roblox membatasi permintaan. Coba lagi sebentar.'
-      : [400, 401, 403].includes(e.status) ? 'Daftar ini disembunyikan pemilik akun atau butuh login Roblox.'
+    const error = e.friendly ? e.friendly
+      :      e.status === 429 ? 'Roblox membatasi permintaan. Coba lagi sebentar.'
+      : e.status === 401 ? (process.env.ROBLOX_COOKIE ? 'Sesi login server sudah tidak berlaku. Perbarui ROBLOX_COOKIE.' : 'Roblox mewajibkan login untuk daftar ini. ROBLOX_COOKIE belum diisi di server.')
+      : [400, 403].includes(e.status) ? 'Daftar ini disembunyikan atau tidak tersedia untuk akun ini.'
       : 'Daftar tidak dapat dimuat. Coba lagi.'
     res.status(e.status === 429 ? 429 : 502).json({ error })
   }
