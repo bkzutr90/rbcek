@@ -14,6 +14,11 @@ function render(u) {
   const years = Math.floor((Date.now() - created) / 31557600000)
   const days = Math.floor((Date.now() - created) / 86400000)
   const row = (k, v) => el('div', {}, el('dt', { textContent: k }), el('dd', { textContent: v }))
+  const tabs = tabbed(u)
+  const stat = (label, value, type) => el('button', {
+    type: 'button',
+    onclick: () => { tabs.open(type); tabs.node.scrollIntoView({ behavior: 'smooth' }) },
+  }, el('strong', { textContent: num(value) }), el('span', { textContent: label }))
 
   result.replaceChildren(
     el('div', { className: 'stage' },
@@ -22,22 +27,91 @@ function render(u) {
       el('h2', { textContent: u.displayName + (u.verified ? ' ✓' : '') }),
       el('p', { className: 'muted', textContent: '@' + u.name }),
       u.banned && el('p', { className: 'banned', textContent: 'Akun ini diblokir' }),
-      el('dl', { className: 'stats' },
-        row('Teman', num(u.friends)), row('Pengikut', num(u.followers)), row('Mengikuti', num(u.following))),
+      el('div', { className: 'stats' },
+        stat('Teman', u.friends, 'friends'), stat('Pengikut', u.followers, 'followers'), stat('Mengikuti', u.following, 'followings')),
       el('dl', { className: 'facts' },
         row('User ID', u.id),
         row('Dibuat', created.toLocaleDateString('id-ID', { dateStyle: 'long' })),
         row('Umur akun', years ? `${years} tahun` : `${days} hari`),
+        u.presence != null && row('Status', ['Offline', 'Online', 'Sedang bermain', 'Di Studio'][u.presence] ?? 'Tidak diketahui'),
+        u.avatarType && row('Tipe avatar', u.avatarType),
+        u.primary && row('Grup utama', u.primary),
+        u.official.length && row('Badge Roblox', u.official.join(', ')),
         u.history?.length && row('Nama lama', u.history.join(', '))),
       u.description && el('p', { className: 'bio', textContent: u.description }),
       el('a', { href: `https://www.roblox.com/users/${u.id}/profile`, target: '_blank', rel: 'noopener', textContent: 'Buka di Roblox' })),
-    el('div', { className: 'groups' },
-      el('h3', { textContent: u.groups ? `Grup (${u.groups.length})` : 'Grup tidak dapat dimuat' }),
-      el('ul', {}, ...(u.groups ?? []).map((g) =>
-        el('li', {},
-          el('a', { href: `https://www.roblox.com/communities/${g.id}`, target: '_blank', rel: 'noopener', textContent: g.name }),
-          el('span', { className: 'muted', textContent: g.role }))))),
+    tabs.node,
   )
+}
+
+const TABS = {
+  friends: 'Teman', followers: 'Pengikut', followings: 'Mengikuti', groups: 'Grup',
+  wearing: 'Dipakai', limited: 'Limited', games: 'Game buatan', favorites: 'Favorit', badges: 'Badge',
+}
+
+function card(item) {
+  const props = item.user
+    ? { type: 'button', onclick: () => { search((input.value = item.user)); scrollTo(0, 0) } }
+    : item.url ? { href: item.url, target: '_blank', rel: 'noopener' } : {}
+  return el(item.user ? 'button' : 'a', { ...props, className: 'card' },
+    item.image ? el('img', { src: item.image, alt: '', loading: 'lazy' }) : el('i'),
+    el('span', {}, el('strong', { textContent: item.title }), el('small', { textContent: item.sub ?? '' })))
+}
+
+function tabbed(u) {
+  const nav = el('nav'), panel = el('div'), cache = {}
+  const buttons = Object.entries(TABS).map(([type, label]) =>
+    el('button', { type: 'button', textContent: label, onclick: () => open(type) }))
+  nav.append(...buttons)
+
+  function build(type) {
+    const grid = el('div', { className: 'grid' }), note = el('p', { className: 'muted' })
+    const more = el('button', { type: 'button', textContent: 'Muat lagi', hidden: true })
+    const box = el('div', {}, grid, note, more)
+    if (type === 'groups') {
+      grid.append(...(u.groups ?? []).map((g) => card({
+        title: g.name,
+        sub: `${g.role} (rank ${g.rank}), ${num(g.members)} anggota`,
+        url: `https://www.roblox.com/communities/${g.id}`,
+      })))
+      note.textContent = u.groups?.length ? '' : u.groups ? 'Belum bergabung ke grup.' : 'Grup tidak dapat dimuat.'
+      return box
+    }
+    let cursor = '', rap = 0
+    async function load() {
+      more.disabled = true
+      note.textContent = 'Memuat…'
+      try {
+        const r = await fetch(`/api/list?${new URLSearchParams({ id: u.id, type, cursor })}`)
+        const data = await r.json()
+        if (!r.ok) throw new Error(data.error)
+        grid.append(...data.items.map(card))
+        cursor = data.next
+        more.hidden = !cursor
+        more.textContent = 'Muat lagi'
+        note.textContent = grid.children.length ? '' : 'Tidak ada data yang bisa ditampilkan.'
+        if (type === 'limited' && grid.children.length) {
+          rap += data.items.reduce((n, i) => n + (Number(i.sub.replace(/\D/g, '')) || 0), 0)
+          note.textContent = `Total RAP yang sudah dimuat: ${num(rap)}`
+        }
+      } catch (e) {
+        note.textContent = e.message
+        more.hidden = false
+        more.textContent = 'Coba lagi'
+      }
+      more.disabled = false
+    }
+    more.onclick = load
+    load()
+    return box
+  }
+
+  function open(type) {
+    buttons.forEach((b, i) => b.setAttribute('aria-pressed', Object.keys(TABS)[i] === type))
+    panel.replaceChildren((cache[type] ??= build(type)))
+  }
+  open('groups')
+  return { node: el('div', { className: 'tabs' }, nav, panel), open }
 }
 
 async function search(name) {

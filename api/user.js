@@ -23,7 +23,7 @@ export default async function handler(req, res) {
       optional(`https://thumbnails.roblox.com/v1/users/${type}?userIds=${id}&size=${size}&format=Png`)
     const count = (type) => optional(`https://friends.roblox.com/v1/users/${id}/${type}/count`)
 
-    const [user, avatar, head, friends, followers, following, groups, history] = await Promise.all([
+    const [user, avatar, head, friends, followers, following, groups, history, presence, official, primary, body] = await Promise.all([
       get(`https://users.roblox.com/v1/users/${id}`),
       thumb('avatar', '420x420'),
       thumb('avatar-headshot', '150x150'),
@@ -32,6 +32,14 @@ export default async function handler(req, res) {
       count('followings'),
       optional(`https://groups.roblox.com/v2/users/${id}/groups/roles`),
       optional(`https://users.roblox.com/v1/users/${id}/username-history?limit=50&sortOrder=Desc`),
+      get('https://presence.roblox.com/v1/presence/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userIds: [id] }),
+      }).catch(() => null),
+      optional(`https://accountinformation.roblox.com/v1/users/${id}/roblox-badges`),
+      optional(`https://groups.roblox.com/v1/users/${id}/groups/primary/role`),
+      optional(`https://avatar.roblox.com/v1/users/${id}/avatar`),
     ])
 
     res.setHeader('Cache-Control', 's-maxage=120, stale-while-revalidate=300')
@@ -48,7 +56,11 @@ export default async function handler(req, res) {
       friends: friends?.count ?? null,
       followers: followers?.count ?? null,
       following: following?.count ?? null,
-      groups: groups?.data.map((g) => ({ id: g.group.id, name: g.group.name, role: g.role.name })) ?? null,
+      groups: groups?.data.map((g) => ({ id: g.group.id, name: g.group.name, role: g.role.name, rank: g.role.rank, members: g.group.memberCount })) ?? null,
+      presence: presence?.userPresences[0]?.userPresenceType ?? null,
+      official: official?.map((b) => b.name) ?? [],
+      primary: primary?.group?.name ?? null,
+      avatarType: body?.playerAvatarType ?? null,
       history: history?.data.map((h) => h.name) ?? null,
     })
   } catch (e) {

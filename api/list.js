@@ -1,0 +1,91 @@
+const R = (sub) => `https://${sub}.roblox.com`
+async function get(url, options) {
+  const r = await fetch(url, { ...options, signal: AbortSignal.timeout(7000) })
+  if (!r.ok) throw Object.assign(new Error(url), { status: r.status })
+  return r.json()
+}
+async function images(path, key, ids, size) {
+  if (!ids.length) return {}
+  const d = await get(`${R('thumbnails')}/v1/${path}?${key}=${ids.join(',')}&size=${size}&format=Png`).catch(() => null)
+  return Object.fromEntries((d?.data ?? []).map((t) => [t.targetId, t.imageUrl]))
+}
+
+async function people(id, type, cursor) {
+  let ids, next
+  if (type === 'friends') {
+    const all = (await get(`${R('friends')}/v1/users/${id}/friends`)).data
+    const start = Number(cursor) || 0
+    ids = all.slice(start, start + 50).map((p) => p.id)
+    next = start + 50 < all.length ? String(start + 50) : null
+  } else {
+    const d = await get(`${R('friends')}/v1/users/${id}/${type}?limit=50&sortOrder=Desc&cursor=${encodeURIComponent(cursor)}`)
+    ids = d.data.map((p) => p.id)
+    next = d.nextPageCursor
+  }
+  ids = ids.filter((i) => i > 0)
+  if (!ids.length) return { items: [], next }
+  const [users, img] = await Promise.all([
+    get(`${R('users')}/v1/users`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userIds: ids, excludeBannedUsers: false }),
+    }),
+    images('users/avatar-headshot', 'userIds', ids, '150x150'),
+  ])
+  return { next, items: users.data.map((u) => ({ title: u.displayName, sub: '@' + u.name, user: u.name, image: img[u.id] })) }
+}
+
+const date = (s) => new Date(s).toLocaleDateString('id-ID')
+
+async function things(id, type, cursor) {
+  const page = `limit=50&cursor=${encodeURIComponent(cursor)}`
+  const urls = {
+    games: `${R('games')}/v2/users/${id}/games?${page}`,
+    favorites: `${R('games')}/v2/users/${id}/favorite/games?${page}`,
+    badges: `${R('badges')}/v1/users/${id}/badges?${page}&sortOrder=Desc`,
+    limited: `${R('inventory')}/v1/users/${id}/assets/collectibles?${page}`,
+    wearing: `${R('avatar')}/v1/users/${id}/avatar`,
+  }
+  const d = await get(urls[type])
+  const list = type === 'wearing' ? d.assets : d.data
+  const ids = list.map((x) => x.assetId ?? x.id)
+  const img =
+    type === 'badges' ? await images('badges/icons', 'badgeIds', ids, '150x150')
+    : type === 'games' || type === 'favorites' ? await images('games/icons', 'universeIds', ids, '150x150')
+    : await images('assets', 'assetIds', ids, '150x150')
+
+  const items = list.map((x, i) => {
+    const itemId = ids[i]
+    const base = { title: x.name, image: img[itemId] }
+    if (type === 'badges')
+      return { ...base, sub: x.awarder?.type === 'Place' ? 'Badge game' : '', url: `https://www.roblox.com/badges/${itemId}` }
+    if (type === 'limited')
+      return { ...base, sub: `RAP ${x.recentAveragePrice?.toLocaleString('id-ID') ?? '–'}`, url: `https://www.roblox.com/catalog/${itemId}` }
+    if (type === 'wearing')
+      return { ...base, sub: x.assetType?.name, url: `https://www.roblox.com/catalog/${itemId}` }
+    return {
+      ...base,
+      sub: `${(x.placeVisits ?? 0).toLocaleString('id-ID')} kunjungan, dibuat ${date(x.created)}`,
+      url: x.rootPlace && `https://www.roblox.com/games/${x.rootPlace.id}`,
+    }
+  })
+  return { items, next: d.nextPageCursor ?? null }
+}
+
+export default async function handler(req, res) {
+  const { id, type, cursor = '' } = req.query
+  const social = ['friends', 'followers', 'followings'].includes(type)
+  if (!/^\d+$/.test(id) || !(social || ['games', 'favorites', 'badges', 'limited', 'wearing'].includes(type)))
+    return res.status(400).json({ error: 'Permintaan tidak valid.' })
+  try {
+    const data = await (social ? people : things)(id, type, cursor)
+    res.setHeader('Cache-Control', 's-maxage=120')
+    res.status(200).json(data)
+  } catch (e) {
+    const error =
+      e.status === 429 ? 'Roblox membatasi permintaan. Coba lagi sebentar.'
+      : [400, 401, 403].includes(e.status) ? 'Daftar ini disembunyikan pemilik akun atau butuh login Roblox.'
+      : 'Daftar tidak dapat dimuat. Coba lagi.'
+    res.status(e.status === 429 ? 429 : 502).json({ error })
+  }
+}
