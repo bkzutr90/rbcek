@@ -149,19 +149,41 @@ function tabbed(u) {
   return { node: el('div', { className: 'tabs' }, nav, panel), open }
 }
 
-// Notifikasi pojok kiri bawah: selalu tampil sejak halaman dibuka dan tidak hilang sendiri.
-// Sebelum ada pencarian isinya placeholder; tiap pencarian berhasil memperbarui isinya.
+// Notifikasi pojok kiri bawah: muncul berulang terus (fade in, tahan, fade out, jeda, ulang).
+// Isinya bergantian dari akun yang pernah dicari; sebelum ada pencarian tampil placeholder.
 const toast = el('div', { className: 'toast', role: 'status' })
-function notify(u) {
+document.body.append(toast)
+let seen = []
+try { seen = JSON.parse(localStorage.getItem('stalked') || '[]') } catch {}
+let idx = 0, toastTimer
+
+function fill(u) {
   toast.replaceChildren(
     u?.head ? el('img', { src: u.head, alt: '' }) : el('i'),
-    el('span', {}, ...(u
-      ? [el('strong', { textContent: u.displayName }), ' Telah di-stalking👀']
-      : ['Belum ada yang di-stalking👀'])))
+    el('span', {},
+      el('strong', { textContent: u ? u.displayName : 'Belum ada' }),
+      el('small', { textContent: u ? 'Telah di-stalking👀' : 'yang di-stalking👀' })))
 }
-notify(null)
-document.body.append(toast)
-requestAnimationFrame(() => toast.classList.add('show'))
+
+function cycle() {
+  clearTimeout(toastTimer)
+  fill(seen.length ? seen[idx++ % seen.length] : null)
+  toast.classList.add('show')
+  toastTimer = setTimeout(() => {
+    toast.classList.remove('show')
+    toastTimer = setTimeout(cycle, 2500)
+  }, 3500)
+}
+
+function notify(u) {
+  seen = [u, ...seen.filter((x) => x.name !== u.name)].slice(0, 10)
+  try { localStorage.setItem('stalked', JSON.stringify(seen.map(({ name, displayName, head }) => ({ name, displayName, head })))) } catch {}
+  idx = 0
+  toast.classList.remove('show')
+  clearTimeout(toastTimer)
+  toastTimer = setTimeout(cycle, 400)
+}
+setTimeout(cycle, 600)
 
 async function search(name) {
   const button = form.querySelector('button')
