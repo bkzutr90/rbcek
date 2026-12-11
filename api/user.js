@@ -1,3 +1,5 @@
+import { addRecent } from './_recent.js'
+
 async function get(url, options) {
   const r = await fetch(url, { ...options, signal: AbortSignal.timeout(7000) })
   if (!r.ok) throw Object.assign(new Error(url), { status: r.status })
@@ -55,6 +57,9 @@ export default async function handler(req, res) {
       optional(`https://groups.roblox.com/v1/users/${id}/groups/primary/role`),
       optional(`https://avatar.roblox.com/v1/users/${id}/avatar`),
     ])
+
+    const head0 = head?.data[0]?.imageUrl ?? null
+    await addRecent({ name: user.name, displayName: user.displayName, head: head0 }).catch((e) => console.error('recent gagal', e.message))
 
     res.setHeader('Cache-Control', 's-maxage=120, stale-while-revalidate=300')
     res.status(200).json({

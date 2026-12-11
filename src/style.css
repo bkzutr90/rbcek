@@ -100,3 +100,47 @@ nav::-webkit-scrollbar-button, .grid::-webkit-scrollbar-button { display: none; 
 .toast strong { font-weight: 700; }
 .toast small { font-size: .8rem; opacity: .8; }
 @media (prefers-reduced-motion: reduce) { .toast { transition: opacity .2s; transform: none; } }
+
+/* Mobile: tampilan compact */
+@media (max-width: 640px) {
+  main { padding: 18px 12px 20px; }
+  h1 { font-size: clamp(1.9rem, 10vw, 2.5rem); margin-bottom: 6px; }
+  header .muted { font-size: .88rem; }
+  .hero-art { max-height: 110px; margin-bottom: 6px; }
+  form { flex-direction: row; gap: 6px; padding: 8px; margin: 14px auto 10px; border-radius: 14px; }
+  input { flex: 1; padding: 10px 12px; font-size: .95rem; }
+  form button { padding: 10px 16px; }
+  .features { grid-template-columns: repeat(4, 1fr); row-gap: 0; padding: 8px 0; margin-bottom: 12px; }
+  .features li + li { border-left: 1px solid var(--line); }
+  .features li:nth-child(3) { border-left: 1px solid var(--line); }
+  .features svg { width: 18px; height: 18px; margin-bottom: 2px; }
+  .features strong { font-size: .72rem; }
+  .features span { display: none; }
+  #result:not(:empty) { border-radius: 14px; margin-top: 8px; }
+  .stage { padding: 10px; }
+  .stage img { max-width: 190px; max-height: 190px; object-fit: contain; }
+  .info, .tabs { padding: 14px; }
+  h2 { font-size: 1.35rem; }
+  .stats { gap: 6px; margin: 12px 0; }
+  .stats button { flex: 1; padding: 8px 10px; }
+  .stats strong { font-size: 1.1rem; }
+  .stats span { font-size: .75rem; }
+  .facts div { padding: 6px 0; font-size: .88rem; }
+  dt { font-size: .8rem; }
+  .info h3 { font-size: .95rem; margin-top: 10px; }
+  .bio { margin: 6px 0; font-size: .88rem; }
+  .info > a { margin-top: 8px; }
+  nav { margin-bottom: 10px; }
+  nav button { padding: 6px 11px; font-size: .85rem; }
+  .grid { grid-template-columns: 1fr; max-height: 360px; }
+  .card { padding: 8px; gap: 10px; }
+  .card img, .card i { width: 42px; height: 42px; }
+  .card strong { font-size: .92rem; }
+  .card small { font-size: .78rem; }
+  .hint { padding: 16px 0; }
+  footer { margin-top: 24px; font-size: .75rem; }
+  .toast { left: 10px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); padding: 6px 12px 6px 8px; gap: 8px; max-width: calc(100vw - 20px); border-radius: 12px; }
+  .toast img, .toast i { width: 28px; height: 28px; }
+  .toast span { font-size: .8rem; }
+  .toast small { font-size: .7rem; }
+}

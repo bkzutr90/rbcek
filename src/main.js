@@ -150,12 +150,10 @@ function tabbed(u) {
 }
 
 // Notifikasi pojok kiri bawah: muncul berulang terus (fade in, tahan, fade out, jeda, ulang).
-// Isinya bergantian dari akun yang pernah dicari; sebelum ada pencarian tampil placeholder.
+// Isinya bergantian dari daftar global (server) akun yang baru dicari siapa pun.
 const toast = el('div', { className: 'toast', role: 'status' })
 document.body.append(toast)
-let seen = []
-try { seen = JSON.parse(localStorage.getItem('stalked') || '[]') } catch {}
-let idx = 0, toastTimer
+let seen = [], idx = 0, toastTimer
 
 function fill(u) {
   toast.replaceChildren(
@@ -175,15 +173,24 @@ function cycle() {
   }, 3500)
 }
 
+// Ambil daftar global dari server, ulangi tiap 15 detik agar perangkat lain ikut terlihat
+async function pull() {
+  try {
+    const r = await fetch('/api/recent')
+    const { items } = await r.json()
+    if (Array.isArray(items) && items.length) seen = items
+  } catch {}
+}
+setInterval(pull, 15000)
+
 function notify(u) {
   seen = [u, ...seen.filter((x) => x.name !== u.name)].slice(0, 10)
-  try { localStorage.setItem('stalked', JSON.stringify(seen.map(({ name, displayName, head }) => ({ name, displayName, head })))) } catch {}
   idx = 0
   toast.classList.remove('show')
   clearTimeout(toastTimer)
   toastTimer = setTimeout(cycle, 400)
 }
-setTimeout(cycle, 600)
+pull().then(() => setTimeout(cycle, 300))
 
 async function search(name) {
   const button = form.querySelector('button')
