@@ -9,10 +9,31 @@ function el(tag, props = {}, ...children) {
 }
 const num = (n) => (n == null ? '–' : n.toLocaleString('id-ID'))
 
+// Umur akun berdasarkan selisih kalender: tahun, bulan, hari
+function accountAge(from) {
+  const now = new Date()
+  let y = now.getFullYear() - from.getFullYear()
+  let m = now.getMonth() - from.getMonth()
+  let d = now.getDate() - from.getDate()
+  if (d < 0) { m--; d += new Date(now.getFullYear(), now.getMonth(), 0).getDate() }
+  if (m < 0) { y--; m += 12 }
+  const total = Math.floor((now - from) / 86400000)
+  const parts = [y && `${y} tahun`, m && `${m} bulan`, d && `${d} hari`].filter(Boolean)
+  return `${parts.join(' ') || 'Baru dibuat'} (${num(total)} hari)`
+}
+
+// "id_id" -> "Indonesia (Indonesia) · id_id"
+function localeName(code) {
+  try {
+    const tag = code.replace('_', '-')
+    const name = new Intl.DisplayNames(['id'], { type: 'language' }).of(tag)
+    return name && name !== tag ? `${name} · ${code}` : code
+  } catch { return code }
+}
+
 function render(u) {
   const created = new Date(u.created)
-  const years = Math.floor((Date.now() - created) / 31557600000)
-  const days = Math.floor((Date.now() - created) / 86400000)
+  const age = accountAge(created)
   const row = (k, v) => el('div', {}, el('dt', { textContent: k }), el('dd', { textContent: v }))
   const tabs = tabbed(u)
   const stat = (label, value, type) => el('button', {
@@ -32,7 +53,8 @@ function render(u) {
       el('dl', { className: 'facts' },
         row('User ID', u.id),
         row('Dibuat', created.toLocaleDateString('id-ID', { dateStyle: 'long' })),
-        row('Umur akun', years ? `${years} tahun` : `${days} hari`),
+        row('Umur akun', age),
+        u.locale && row('Locale', localeName(u.locale)),
         u.presence != null && row('Status', ['Offline', 'Online', 'Sedang bermain', 'Di Studio'][u.presence] ?? 'Tidak diketahui'),
         u.avatarType && row('Tipe avatar', u.avatarType),
         u.primary && row('Grup utama', u.primary),
