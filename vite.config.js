@@ -20,9 +20,9 @@ const devApi = {
 }
 
 export default defineConfig(({ mode }) => {
-  // Membaca .env agar ROBLOX_COOKIE tersedia untuk api/ saat dev
+  // Membaca .env agar kunci Open Cloud tersedia untuk api/ saat dev
   const env = loadEnv(mode, process.cwd(), '')
-  for (const key of ['ROBLOX_COOKIE', 'ROBLOX_API_KEY', 'UNIVERSE_ID', 'PLACE_ID'])
+  for (const key of ['ROBLOX_API_KEY', 'UNIVERSE_ID', 'PLACE_ID'])
     process.env[key] ||= env[key] || ''
   return { plugins: [devApi] }
 })

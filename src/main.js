@@ -37,8 +37,11 @@ function render(u) {
         u.avatarType && row('Tipe avatar', u.avatarType),
         u.primary && row('Grup utama', u.primary),
         u.official.length && row('Badge Roblox', u.official.join(', ')),
-        u.history?.length && row('Nama lama', u.history.join(', '))),
-      u.description && el('p', { className: 'bio', textContent: u.description }),
+      ),
+      el('h3', { textContent: 'Bio' }),
+      el('p', { className: 'bio', textContent: u.description || 'Bio kosong atau tidak tersedia.' }),
+      el('h3', { textContent: 'Nama pengguna sebelumnya' }),
+      el('p', { className: 'bio', textContent: u.history == null ? 'Tidak dapat dimuat.' : u.history.join(', ') || 'Tidak ada.' }),
       el('a', { href: `https://www.roblox.com/users/${u.id}/profile`, target: '_blank', rel: 'noopener', textContent: 'Buka di Roblox' })),
     tabs.node,
   )
@@ -75,6 +78,15 @@ function tabbed(u) {
         url: `https://www.roblox.com/communities/${g.id}`,
       })))
       note.textContent = u.groups?.length ? '' : u.groups ? 'Belum bergabung ke grup.' : 'Grup tidak dapat dimuat.'
+      return box
+    }
+    // Roblox hanya memberi daftar ini kepada pengguna yang login
+    if (type === 'followers' || type === 'followings') {
+      note.textContent = `Jumlah: ${num(type === 'followers' ? u.followers : u.following)}. Daftar nama hanya bisa dilihat di Roblox setelah login.`
+      box.append(el('a', {
+        href: `https://www.roblox.com/users/${u.id}/friends#!/${type === 'followers' ? 'followers' : 'following'}`,
+        target: '_blank', rel: 'noopener', textContent: 'Lihat di Roblox',
+      }))
       return box
     }
     let cursor = '', rap = 0
