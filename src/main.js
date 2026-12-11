@@ -149,21 +149,19 @@ function tabbed(u) {
   return { node: el('div', { className: 'tabs' }, nav, panel), open }
 }
 
-// Notifikasi kecil di pojok kiri bawah, hilang sendiri dengan fade
-let toastTimer
+// Notifikasi pojok kiri bawah: selalu tampil sejak halaman dibuka dan tidak hilang sendiri.
+// Sebelum ada pencarian isinya placeholder; tiap pencarian berhasil memperbarui isinya.
+const toast = el('div', { className: 'toast', role: 'status' })
 function notify(u) {
-  document.querySelector('.toast')?.remove()
-  clearTimeout(toastTimer)
-  const node = el('div', { className: 'toast', role: 'status' },
-    u.head ? el('img', { src: u.head, alt: '' }) : el('i'),
-    el('span', {}, el('strong', { textContent: u.displayName }), ' Telah di-stalking👀'))
-  document.body.append(node)
-  requestAnimationFrame(() => node.classList.add('show'))
-  toastTimer = setTimeout(() => {
-    node.classList.remove('show')
-    setTimeout(() => node.remove(), 400)
-  }, 3500)
+  toast.replaceChildren(
+    u?.head ? el('img', { src: u.head, alt: '' }) : el('i'),
+    el('span', {}, ...(u
+      ? [el('strong', { textContent: u.displayName }), ' Telah di-stalking👀']
+      : ['Belum ada yang di-stalking👀'])))
 }
+notify(null)
+document.body.append(toast)
+requestAnimationFrame(() => toast.classList.add('show'))
 
 async function search(name) {
   const button = form.querySelector('button')
