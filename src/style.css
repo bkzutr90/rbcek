@@ -144,3 +144,9 @@ nav::-webkit-scrollbar-button, .grid::-webkit-scrollbar-button { display: none; 
   .toast span { font-size: .8rem; }
   .toast small { font-size: .7rem; }
 }
+
+/* Cegah halaman melebar di HP (kubus dekoratif keluar layar -> bisa di-zoom out) */
+html, body { overflow-x: clip; max-width: 100%; }
+@media (max-width: 640px) {
+  .scene { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+}
