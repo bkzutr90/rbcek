@@ -149,6 +149,22 @@ function tabbed(u) {
   return { node: el('div', { className: 'tabs' }, nav, panel), open }
 }
 
+// Notifikasi kecil di pojok kiri bawah, hilang sendiri dengan fade
+let toastTimer
+function notify(u) {
+  document.querySelector('.toast')?.remove()
+  clearTimeout(toastTimer)
+  const node = el('div', { className: 'toast', role: 'status' },
+    u.head ? el('img', { src: u.head, alt: '' }) : el('i'),
+    el('span', {}, el('strong', { textContent: u.displayName }), ' Telah di-stalking👀'))
+  document.body.append(node)
+  requestAnimationFrame(() => node.classList.add('show'))
+  toastTimer = setTimeout(() => {
+    node.classList.remove('show')
+    setTimeout(() => node.remove(), 400)
+  }, 3500)
+}
+
 async function search(name) {
   const button = form.querySelector('button')
   button.disabled = true
@@ -159,6 +175,7 @@ async function search(name) {
     const data = await r.json()
     if (!r.ok) throw new Error(data.error)
     render(data)
+    notify(data)
     status.textContent = ''
     history.replaceState(null, '', '?u=' + encodeURIComponent(data.name))
   } catch (e) {

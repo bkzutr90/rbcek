@@ -90,3 +90,11 @@ nav::-webkit-scrollbar-thumb:hover, .grid::-webkit-scrollbar-thumb:hover { backg
 nav::-webkit-scrollbar-button, .grid::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
 .grid { padding-right: 4px; }
 .hint { padding: 28px 0; text-align: center; }
+
+/* Notifikasi pojok kiri bawah */
+.toast { position: fixed; left: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 50; display: flex; align-items: center; gap: 10px; max-width: min(340px, calc(100vw - 32px)); padding: 9px 16px 9px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 8px 28px #000a, 0 0 18px #2563ff33; backdrop-filter: blur(10px); opacity: 0; transform: translateY(10px); transition: opacity .35s ease, transform .35s ease; pointer-events: none; }
+.toast.show { opacity: 1; transform: none; }
+.toast img, .toast i { width: 36px; height: 36px; flex: none; border-radius: 50%; background: var(--bg); object-fit: cover; }
+.toast span { min-width: 0; overflow-wrap: anywhere; font-size: .92rem; }
+.toast strong { font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .toast { transition: opacity .2s; transform: none; } }
