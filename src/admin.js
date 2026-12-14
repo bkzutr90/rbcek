@@ -17,6 +17,10 @@ function svg(tag, attrs = {}, text) {
 const num = (n) => n.toLocaleString('id-ID')
 const country = (c) => { try { return c && new Intl.DisplayNames(['id'], { type: 'region' }).of(c) } catch { return c } }
 const place = (v) => [v.city, v.region, country(v.country)].filter(Boolean).join(', ') || 'Tidak diketahui'
+const dms = (v, pos, neg) => {
+  const a = Math.abs(v), d = Math.floor(a), m = Math.floor((a - d) * 60), sec = ((a - d) * 60 - m) * 60
+  return `${v.toFixed(4)} (${d}° ${m}' ${sec.toFixed(2)}" ${v >= 0 ? pos : neg})`
+}
 const shortDate = (d) => new Date(d + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })
 
 function chart(days) {
@@ -42,6 +46,41 @@ function chart(days) {
   return s
 }
 
+// Panel detail IP: data awal dari log kunjungan, sisanya (ASN, ISP, koordinat) dari /api/ip
+let ipSeq = 0
+function showIp(box, v) {
+  const seq = ++ipSeq
+  const close = el('button', { type: 'button', className: 'ipd-close', textContent: '✕', title: 'Tutup', onclick: () => { ipSeq++; box.hidden = true; box.replaceChildren() } })
+  const row = (label, value) => el('div', {}, el('span', { textContent: label }), el('b', { textContent: value || '–' }))
+  const paint = (d, state) => {
+    if (seq !== ipSeq) return
+    const lat = Number(d.latitude), lon = Number(d.longitude)
+    const hasMap = d.latitude != null && d.longitude != null && Number.isFinite(lat) && Number.isFinite(lon)
+    const info = el('div', { className: 'ipd-rows' },
+      row('Desimal:', d.decimal), row('Hostname:', d.hostname), row('ASN:', d.asn ? String(d.asn) : ''), row('ISP:', d.isp),
+      row('Negara:', d.country || country(v.country)), row('Provinsi:', d.region || v.region), row('Kota:', d.city || v.city),
+      row('Latitude:', hasMap ? dms(lat, 'N', 'S') : ''), row('Longitude:', hasMap ? dms(lon, 'E', 'W') : ''),
+      row('Kode pos:', d.postal), row('Zona waktu:', d.timezone))
+    const side = el('div', { className: 'ipd-side' },
+      hasMap
+        ? el('iframe', { className: 'ipd-map', title: 'Peta lokasi IP', loading: 'lazy', referrerPolicy: 'no-referrer',
+            src: `https://www.openstreetmap.org/export/embed.html?bbox=${lon - 0.4}%2C${lat - 0.25}%2C${lon + 0.4}%2C${lat + 0.25}&layer=mapnik&marker=${lat}%2C${lon}` })
+        : el('div', { className: 'ipd-map ipd-nomap muted', textContent: state === 'loading' ? 'Memuat…' : 'Peta tidak tersedia.' }),
+      el('a', { className: 'ipd-bl', href: `https://www.abuseipdb.com/check/${encodeURIComponent(v.ip)}`, target: '_blank', rel: 'noopener', textContent: 'Cek status blacklist' }))
+    box.replaceChildren(
+      el('div', { className: 'ipd-head' }, el('h3', { textContent: `Detail IP: ${v.ip}` }), close),
+      el('div', { className: 'ipd-body' }, info, side),
+      el('p', { className: 'muted ipd-note', textContent: state === 'error' ? 'Detail lengkap gagal dimuat; hanya data dari log kunjungan yang ditampilkan. ' : 'Koordinat biasanya mendekati pusat keramaian, bukan alamat sebenarnya, jadi tidak cukup akurat untuk mengidentifikasi individu. Data IP dari ipwho.is.' }))
+    box.hidden = false
+  }
+  paint({ decimal: '', hostname: '', ...v }, 'loading')
+  box.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  fetch(`/api/ip?ip=${encodeURIComponent(v.ip)}`, { headers: { 'x-owner-key': sessionStorage.getItem('ownerKey') || '' } })
+    .then(async (r) => { const d = await r.json(); if (!r.ok) throw new Error(d.error); return d })
+    .then((d) => paint(d, 'done'))
+    .catch(() => paint({ decimal: '', hostname: '' }, 'error'))
+}
+
 function top(list, pick) {
   const count = new Map()
   for (const v of list) { const k = pick(v); count.set(k, (count.get(k) ?? 0) + 1) }
@@ -59,9 +98,12 @@ function render(data, range) {
 
   const rows = data.recent.map((v) => el('tr', {},
     el('td', { textContent: new Date(v.t).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' }) }),
-    el('td', { className: 'ip', textContent: v.ip || '–' }),
+    el('td', { className: 'ip' }, v.ip
+      ? el('button', { type: 'button', className: 'ip-link', textContent: v.ip, title: 'Lihat detail IP', onclick: () => showIp(ipBox, v) })
+      : '–'),
     el('td', { textContent: place(v) }),
     el('td', { textContent: v.device })))
+  const ipBox = el('div', { className: 'ipd', hidden: true })
   const topList = (title, items) => el('div', {}, el('h3', { textContent: title }),
     items.length ? el('ol', {}, ...items.map(([k, n]) => el('li', {}, el('span', { textContent: k }), el('b', { textContent: num(n) })))) : el('p', { className: 'muted', textContent: 'Belum ada data.' }))
 
@@ -82,6 +124,7 @@ function render(data, range) {
       topList('Negara teratas', top(data.recent, (v) => country(v.country) || 'Tidak diketahui')),
       topList('Kota teratas', top(data.recent, (v) => v.city || 'Tidak diketahui'))),
     el('div', { className: 'panel' }, el('h3', { textContent: `Kunjungan terakhir (${data.recent.length})` }),
+      ipBox,
       data.recent.length
         ? el('div', { className: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ...['Waktu', 'Alamat IP', 'Lokasi', 'Perangkat'].map((t) => el('th', { textContent: t })))), el('tbody', {}, ...rows)))
         : el('p', { className: 'muted', textContent: 'Belum ada kunjungan tercatat.' })),
