@@ -1,5 +1,6 @@
 // Perlindungan API publik: token singkat (HMAC), rate limit per IP, dan tolak permintaan lintas situs.
-// Token tanpa API_SECRET dimatikan (hanya untuk dev); rate limit memakai Redis yang sama dengan _recent.js.
+// Tanpa API_SECRET: di Vercel semua permintaan ditolak (503); di lokal token dilewati supaya dev tetap jalan.
+// Rate limit memakai Redis yang sama dengan _recent.js.
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { redis, shared } from './_recent.js'
 import { clientInfo } from './_stats.js'
@@ -10,11 +11,13 @@ let warned = false
 
 const sign = (exp, secret) => createHmac('sha256', secret).update(String(exp)).digest('base64url')
 
+const onVercel = () => Boolean(process.env.VERCEL)
+
 export function issueToken() {
   const exp = Date.now() + TOKEN_TTL
   const secret = process.env.API_SECRET
   if (!secret) {
-    if (!warned) { warned = true; console.warn('API_SECRET belum diatur: verifikasi token dimatikan.') }
+    if (!warned) { warned = true; console.warn('API_SECRET belum diatur.') }
     return { token: 'open', exp }
   }
   return { token: `${exp}.${sign(exp, secret)}`, exp }
@@ -22,7 +25,7 @@ export function issueToken() {
 
 function validToken(t) {
   const secret = process.env.API_SECRET
-  if (!secret) return true
+  if (!secret) return !onVercel()
   const [exp, sig] = String(t || '').split('.')
   if (!exp || !sig || !(Number(exp) > Date.now())) return false
   const a = Buffer.from(sig), b = Buffer.from(sign(exp, secret))
@@ -44,6 +47,10 @@ async function count(key) {
 
 // true = lanjut; false = respons error sudah dikirim
 export async function guard(req, res, { name, limit, token = true }) {
+  if ((token || name === 'token') && !process.env.API_SECRET && onVercel()) {
+    res.status(503).json({ error: 'API_SECRET belum diatur di server.' })
+    return false
+  }
   if (token) {
     if (req.headers['sec-fetch-site'] === 'cross-site') {
       res.status(403).json({ error: 'Permintaan ditolak.' })
