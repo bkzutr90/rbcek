@@ -180,7 +180,8 @@ html, body { overflow-x: clip; max-width: 100%; }
 .tops { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
 .tops ol { list-style: none; }
 .tops li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--line); }
-.table-wrap { overflow-x: auto; }
+.table-wrap { overflow: auto; max-height: 360px; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.table-wrap thead th { position: sticky; top: 0; z-index: 1; background: var(--bg); border-top: 0; box-shadow: 0 1px 0 var(--line); }
 table { width: 100%; border-collapse: collapse; font-size: .88rem; }
 th { text-align: left; color: var(--muted); font-weight: 500; }
 th, td { padding: 8px 10px 8px 0; border-top: 1px solid var(--line); white-space: nowrap; }
