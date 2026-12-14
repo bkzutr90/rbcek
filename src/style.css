@@ -155,6 +155,7 @@ html, body { overflow-x: clip; max-width: 100%; }
 .admin h1 { font-size: clamp(1.8rem, 5vw, 2.6rem); }
 .admin form[hidden], .admin section[hidden] { display: none; }
 .admin h3 { font-size: 1rem; margin: 0 0 10px; }
+.admin .note { font-size: .85rem; margin: 0 0 12px; }
 .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 20px 0 12px; }
 .kpis div { display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
 .kpis strong { font-size: 1.6rem; font-variant-numeric: tabular-nums; }

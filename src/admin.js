@@ -73,7 +73,8 @@ function render(data, range) {
     el('a', { href: `/?u=${encodeURIComponent(u.name)}`, target: '_blank', rel: 'noopener', textContent: 'Cek di checker' }))
 
   dash.replaceChildren(
-    el('div', { className: 'kpis' }, stat('Kunjungan hari ini', today.hits), stat('Unik hari ini', today.unique), stat(`Kunjungan ${range} hari`, total), stat(`Unik per hari (jumlah ${range} hari)`, uniq)),
+    el('div', { className: 'kpis' }, stat('Kunjungan hari ini', today.hits), stat('Pengunjung unik hari ini', today.unique), stat(`Kunjungan ${range} hari`, total), stat(`Unik (total harian, ${range} hari)`, uniq)),
+    el('p', { className: 'muted note', textContent: 'Kunjungan = berapa kali halaman dibuka (sekali per sesi tab). Unik = jumlah kombinasi IP + browser yang berbeda per hari; 4 kunjungan dari 1 perangkat dihitung 1 unik.' }),
     el('div', { className: 'panel' }, el('div', { className: 'bar-head' }, el('h3', { textContent: 'Kunjungan harian' }), ranges),
       chart(data.days),
       el('p', { className: 'legend muted' }, el('i', { className: 'k-bar' }), 'Kunjungan ', el('i', { className: 'k-line' }), 'Pengunjung unik')),
@@ -88,7 +89,7 @@ function render(data, range) {
       data.stalked.length
         ? el('div', { className: 'grid' }, ...data.stalked.map(stalkCard))
         : el('p', { className: 'muted', textContent: 'Belum ada akun yang dicek.' })),
-    !data.persistent && el('p', { className: 'muted', textContent: 'Redis belum dipasang: data hanya di memori server ini dan hilang saat restart. Pasang Upstash/Vercel KV agar permanen.' }),
+    ...(data.persistent ? [] : [el('p', { className: 'muted', textContent: 'Redis belum dipasang: data hanya di memori server ini dan hilang saat restart. Pasang Upstash/Vercel KV agar permanen.' })]),
   )
   dash.hidden = false
 }

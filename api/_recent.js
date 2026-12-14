@@ -5,7 +5,7 @@ const URL_ = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL
 const TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN
 export const shared = Boolean(URL_ && TOKEN)
 const mem = new Map()
-const KEEP = 30, SHOW = 10, TTL = 7 * 86400
+const KEEP = 100, SHOW = 10, TTL = 7 * 86400
 
 export async function redis(commands) {
   const r = await fetch(`${URL_}/pipeline`, {

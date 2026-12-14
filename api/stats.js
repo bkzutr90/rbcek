@@ -19,8 +19,8 @@ export default async function handler(req, res) {
   }
   const days = Math.min(Math.max(Number(req.query.days) || 14, 1), 30)
   try {
-    // Daftar akun yang baru dicek, versi lengkap tanpa sensor (maks. 30 terakhir)
-    const stalked = await getRecent(30).catch(() => [])
+    // Daftar akun yang baru dicek, versi lengkap tanpa sensor (maks. 100 terakhir)
+    const stalked = await getRecent(100).catch(() => [])
     res.status(200).json({ ...(await getStats(days)), stalked })
   } catch (e) {
     console.error('stats gagal', e.message)
