@@ -170,7 +170,7 @@ html, body { overflow-x: clip; max-width: 100%; }
 .chart .grid { stroke: var(--line); stroke-width: 1; }
 .chart .tick { fill: var(--muted); font-size: 10px; }
 .chart .bar { fill: #2a55c9; }
-.chart .bar:hover { fill: var(--accent); }
+.chart .bar:hover, .chart .peak { fill: var(--accent); }
 .chart .line { fill: none; stroke: #8fbaff; stroke-width: 2; stroke-linejoin: round; filter: drop-shadow(0 0 5px #4d8dff); }
 .chart .dot { fill: #8fbaff; }
 .legend { display: flex; align-items: center; gap: 6px; font-size: .8rem; margin-top: 6px; }
@@ -186,6 +186,15 @@ table { width: 100%; border-collapse: collapse; font-size: .88rem; }
 th { text-align: left; color: var(--muted); font-weight: 500; }
 th, td { padding: 8px 10px 8px 0; border-top: 1px solid var(--line); white-space: nowrap; }
 td.ip { font-variant-numeric: tabular-nums; font-family: ui-monospace, monospace; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.actions button { padding: 9px 14px; background: none; color: var(--ink); border: 1px solid var(--line); font-size: .9rem; font-weight: 500; }
+.actions button:hover:not(:disabled) { border-color: var(--accent); }
+.rank { list-style: none; }
+.rank li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--line); }
+.rank li:first-child { border-top: 0; }
+.rank em { font-style: normal; color: var(--muted); display: inline-block; min-width: 2ch; margin-right: 8px; }
+.rank a { color: var(--ink); overflow-wrap: anywhere; }
+.rank a:hover { color: var(--accent); }
 button.ip-link { padding: 0; background: none; color: var(--accent); font: inherit; font-weight: 400; text-decoration: underline dotted; text-underline-offset: 3px; border-radius: 4px; }
 button.ip-link:hover { text-decoration-style: solid; }
 .ipd { background: rgba(77,141,255,.08); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; }

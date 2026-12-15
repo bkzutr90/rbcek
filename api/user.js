@@ -1,5 +1,6 @@
 import { addRecent } from './_recent.js'
 import { guard } from './_guard.js'
+import { trackCheck } from './_stats.js'
 
 async function get(url, options) {
   const r = await fetch(url, { ...options, signal: AbortSignal.timeout(7000) })
@@ -45,18 +46,24 @@ async function fetchCloudUser(id) {
 
 export default async function handler(req, res) {
   if (!(await guard(req, res, { name: 'user', limit: 20 }))) return
+  // Bisa dicari lewat ID angka (?id=) atau username (?username=)
+  const idParam = String(req.query.id || '').trim()
+  const byId = /^\d{1,15}$/.test(idParam)
   const username = String(req.query.username || '').trim()
-  if (!/^\w{3,20}$/.test(username))
+  if (!byId && !/^\w{3,20}$/.test(username))
     return res.status(400).json({ error: 'Username berisi 3–20 huruf, angka, atau garis bawah.' })
 
   try {
-    const found = await get('https://users.roblox.com/v1/usernames/users', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ usernames: [username], excludeBannedUsers: false }),
-    })
-    const id = found.data[0]?.id
-    if (!id) return res.status(404).json({ error: `Akun “${username}” tidak ditemukan.` })
+    let id = byId ? Number(idParam) : null
+    if (!byId) {
+      const found = await get('https://users.roblox.com/v1/usernames/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ usernames: [username], excludeBannedUsers: false }),
+      })
+      id = found.data[0]?.id
+      if (!id) return res.status(404).json({ error: `Akun “${username}” tidak ditemukan.` })
+    }
 
     const thumb = (type, size) =>
       optional(`https://thumbnails.roblox.com/v1/users/${type}?userIds=${id}&size=${size}&format=Png`)
@@ -92,6 +99,8 @@ export default async function handler(req, res) {
     const head0 = head?.data[0]?.imageUrl ?? null
     await addRecent({ name: user.name, displayName: user.displayName, head: head0 }).catch((e) => console.error('recent gagal', e.message))
 
+    await trackCheck(user.name).catch((e) => console.error('hitung cek gagal', e.message))
+
     res.setHeader('Cache-Control', 'private, max-age=30')
     res.status(200).json({
       id,
@@ -116,6 +125,8 @@ export default async function handler(req, res) {
       history: history?.data.map((h) => h.name) ?? null,
     })
   } catch (e) {
+    if (byId && (e.status === 404 || e.status === 400))
+      return res.status(404).json({ error: `Akun dengan ID ${idParam} tidak ditemukan.` })
     const busy = e.status === 429
     res.status(busy ? 429 : 502).json({
       error: busy ? 'Roblox membatasi permintaan. Coba lagi sebentar.' : 'Roblox tidak merespons. Coba lagi.',

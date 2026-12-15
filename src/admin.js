@@ -46,6 +46,30 @@ function chart(days) {
   return s
 }
 
+// Grafik kunjungan per jam (WIB), jam tersibuk disorot
+const pad2 = (h) => String(h % 24).padStart(2, '0')
+function hoursChart(hours) {
+  const W = 640, H = 200, L = 36, R = 12, T = 12, B = 26
+  const max = Math.max(...hours)
+  const top = Math.ceil(Math.max(4, max) / 4) * 4
+  const peak = max > 0 ? hours.indexOf(max) : -1
+  const slot = (W - L - R) / 24, bw = slot * 0.7
+  const y = (v) => T + (H - T - B) * (1 - v / top)
+  const s = svg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart', role: 'img', 'aria-label': 'Grafik kunjungan per jam (WIB)' })
+  for (let g = 0; g <= 4; g++) {
+    const v = (top / 4) * g
+    s.append(svg('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), class: 'grid' }), svg('text', { x: L - 6, y: y(v) + 4, class: 'tick', 'text-anchor': 'end' }, num(v)))
+  }
+  hours.forEach((n, h) => {
+    const x = L + slot * h + (slot - bw) / 2
+    const bar = svg('rect', { x, y: y(n), width: bw, height: Math.max(0, y(0) - y(n)), rx: 3, class: h === peak ? 'bar peak' : 'bar' })
+    bar.append(svg('title', {}, `${pad2(h)}.00–${pad2(h + 1)}.00 WIB: ${num(n)} kunjungan`))
+    s.append(bar)
+    if (h % 3 === 0) s.append(svg('text', { x: x + bw / 2, y: H - 8, class: 'tick', 'text-anchor': 'middle' }, pad2(h)))
+  })
+  return s
+}
+
 // Panel detail IP: data awal dari log kunjungan, sisanya (ASN, ISP, koordinat) dari /api/ip
 let ipSeq = 0
 function showIp(box, v) {
@@ -107,6 +131,14 @@ function render(data, range) {
   const topList = (title, items) => el('div', {}, el('h3', { textContent: title }),
     items.length ? el('ol', {}, ...items.map(([k, n]) => el('li', {}, el('span', { textContent: k }), el('b', { textContent: num(n) })))) : el('p', { className: 'muted', textContent: 'Belum ada data.' }))
 
+  const hours = data.hours ?? Array(24).fill(0)
+  const accounts = data.accounts ?? []
+  const hoursTotal = hours.reduce((a, b) => a + b, 0), hoursMax = Math.max(...hours)
+  const peakHour = hours.indexOf(hoursMax)
+  const peakText = hoursTotal
+    ? `Paling ramai pukul ${pad2(peakHour)}.00–${pad2(peakHour + 1)}.00 WIB (${num(hoursMax)} kunjungan, ${Math.round((hoursMax / hoursTotal) * 100)}% dari ${num(hoursTotal)}). Dihitung sejak fitur ini dipasang.`
+    : 'Belum ada data jam kunjungan. Dihitung sejak fitur ini dipasang.'
+
   const safeImg = (u) => typeof u === 'string' && u.startsWith('https://')
   const stalkCard = (u) => el('div', { className: 'stalk' },
     el('a', { className: 'card', href: `https://www.roblox.com/users/profile?username=${encodeURIComponent(u.name)}`, target: '_blank', rel: 'noopener', title: 'Buka profil Roblox' },
@@ -121,8 +153,17 @@ function render(data, range) {
       chart(data.days),
       el('p', { className: 'legend muted' }, el('i', { className: 'k-bar' }), 'Kunjungan ', el('i', { className: 'k-line' }), 'Pengunjung unik')),
     el('div', { className: 'tops panel' },
-      topList('Negara teratas', top(data.recent, (v) => country(v.country) || 'Tidak diketahui')),
-      topList('Kota teratas', top(data.recent, (v) => v.city || 'Tidak diketahui'))),
+      topList(`Negara teratas (${range} hari)`, (data.countries ?? []).slice(0, 8).map(([c, n]) => [c === '??' ? 'Tidak diketahui' : country(c) || c, n])),
+      topList('Kota teratas (kunjungan terakhir)', top(data.recent, (v) => v.city || 'Tidak diketahui'))),
+    el('div', { className: 'panel' }, el('h3', { textContent: 'Jam tersibuk (WIB)' }),
+      hoursChart(hours),
+      el('p', { className: 'muted note', textContent: peakText })),
+    el('div', { className: 'panel' }, el('h3', { textContent: `Akun paling sering dicek (${range} hari)` }),
+      accounts.length
+        ? el('ol', { className: 'rank' }, ...accounts.map((a, i) => el('li', {},
+            el('span', {}, el('em', { textContent: `${i + 1}.` }), el('a', { href: `/?u=${encodeURIComponent(a.name)}`, target: '_blank', rel: 'noopener', textContent: a.name })),
+            el('b', { textContent: `${num(a.n)}×` }))))
+        : el('p', { className: 'muted', textContent: 'Belum ada data. Dihitung sejak fitur ini dipasang.' })),
     el('div', { className: 'panel' }, el('h3', { textContent: `Kunjungan terakhir (${data.recent.length})` }),
       ipBox,
       data.recent.length

@@ -5,6 +5,7 @@ import recent from './api/recent.js'
 import hit from './api/hit.js'
 import stats from './api/stats.js'
 import ip from './api/ip.js'
+import img from './api/img.js'
 import token from './api/token.js'
 import { resolve } from 'node:path'
 
@@ -25,7 +26,7 @@ const devApi = {
       next()
     })
     server.middlewares.use(adminRoute)
-    for (const [path, handler] of [['/api/user', user], ['/api/list', list], ['/api/recent', recent], ['/api/hit', hit], ['/api/stats', stats], ['/api/ip', ip], ['/api/token', token]])
+    for (const [path, handler] of [['/api/user', user], ['/api/list', list], ['/api/recent', recent], ['/api/hit', hit], ['/api/stats', stats], ['/api/ip', ip], ['/api/img', img], ['/api/token', token]])
     server.middlewares.use(path, (req, res) => {
       req.query = Object.fromEntries(new URL(req.url, 'http://x').searchParams)
       res.status = (c) => ((res.statusCode = c), res)
