@@ -30,7 +30,12 @@ async function fetchPresence(id) {
     })
     const fresh = r.headers.get('x-csrf-token')
     if (r.status === 403 && fresh && attempt === 0) { csrfToken = fresh; continue }
-    if (!r.ok) throw Object.assign(new Error(url), { status: r.status })
+    if (!r.ok) {
+      // Detail untuk diagnosis di log Vercel (tanpa cookie/token): apakah ada token CSRF, cookie terpasang, isi jawaban
+      const body = (await r.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 200)
+      const detail = `attempt=${attempt + 1} csrfHeader=${Boolean(fresh)} cookieSet=${Boolean(process.env.ROBLOX_COOKIE)} body=${body}`
+      throw Object.assign(new Error(detail), { status: r.status })
+    }
     return r.json()
   }
 }
@@ -91,6 +96,7 @@ export default async function handler(req, res) {
       optional(`https://thumbnails.roblox.com/v1/users/${type}?userIds=${id}&size=${size}&format=Png`)
     const count = (type) => optional(`https://friends.roblox.com/v1/users/${id}/${type}/count`)
 
+    let presenceError = null // kode HTTP dari Roblox (mis. 401) atau 'timeout', untuk diagnosis
     const [user, cloud, avatar, head, friends, followers, following, groups, history, presence, official, primary, body] = await Promise.all([
       get(`https://users.roblox.com/v1/users/${id}`),
       fetchCloudUser(id),
@@ -102,7 +108,8 @@ export default async function handler(req, res) {
       optional(`https://groups.roblox.com/v2/users/${id}/groups/roles`),
       optional(`https://users.roblox.com/v1/users/${id}/username-history?limit=50&sortOrder=Desc`),
       fetchPresence(id).catch((e) => {
-        console.error('Presence gagal', e.status ?? e.message)
+        presenceError = e.status ?? (e.name === 'TimeoutError' ? 'timeout' : 'error')
+        console.error('Presence gagal', presenceError, e.message)
         return null
       }),
       optional(`https://accountinformation.roblox.com/v1/users/${id}/roblox-badges`),
@@ -139,6 +146,7 @@ export default async function handler(req, res) {
       following: following?.count ?? null,
       groups: groups?.data.map((g) => ({ id: g.group.id, name: g.group.name, role: g.role.name, rank: g.role.rank, members: g.group.memberCount })) ?? null,
       presence: presenceType,
+      ...(presenceType == null && { presenceError }),
       game,
       official: official?.map((b) => b.name) ?? [],
       primary: primary?.group?.name ?? null,
@@ -148,6 +156,7 @@ export default async function handler(req, res) {
   } catch (e) {
     if (byId && (e.status === 404 || e.status === 400))
       return res.status(404).json({ error: `Akun dengan ID ${idParam} tidak ditemukan.` })
+    console.error('user gagal', e.status ?? e.message)
     const busy = e.status === 429
     res.status(busy ? 429 : 502).json({
       error: busy ? 'Roblox membatasi permintaan. Coba lagi sebentar.' : 'Roblox tidak merespons. Coba lagi.',
