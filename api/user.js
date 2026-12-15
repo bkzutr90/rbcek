@@ -13,6 +13,28 @@ const optional = (url) => get(url).catch(() => null)
 // masih sangat baru, anggap pemain tetap online.
 const ONLINE_GRACE_MS = 2 * 60 * 1000
 
+// Presence: Roblox membalas 403 + header x-csrf-token pada POST pertama; ulangi dengan token itu.
+// Opsional: isi env ROBLOX_COOKIE (nilai .ROBLOSECURITY akun khusus) bila tanpa login tetap ditolak.
+let csrfToken = ''
+async function fetchPresence(id) {
+  const url = 'https://presence.roblox.com/v1/presence/users'
+  const headers = { 'Content-Type': 'application/json' }
+  if (process.env.ROBLOX_COOKIE) headers.Cookie = `.ROBLOSECURITY=${process.env.ROBLOX_COOKIE}`
+  const body = JSON.stringify({ userIds: [Number(id)] })
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const r = await fetch(url, {
+      method: 'POST',
+      headers: csrfToken ? { ...headers, 'x-csrf-token': csrfToken } : headers,
+      body,
+      signal: AbortSignal.timeout(7000),
+    })
+    const fresh = r.headers.get('x-csrf-token')
+    if (r.status === 403 && fresh && attempt === 0) { csrfToken = fresh; continue }
+    if (!r.ok) throw Object.assign(new Error(url), { status: r.status })
+    return r.json()
+  }
+}
+
 // Info game saat sedang bermain: nama + link langsung ke server (kalau Roblox memberi gameId/jobId)
 async function resolveGame(pr) {
   const placeId = Number(pr.placeId ?? pr.rootPlaceId) || null
@@ -79,11 +101,7 @@ export default async function handler(req, res) {
       count('followings'),
       optional(`https://groups.roblox.com/v2/users/${id}/groups/roles`),
       optional(`https://users.roblox.com/v1/users/${id}/username-history?limit=50&sortOrder=Desc`),
-      get('https://presence.roblox.com/v1/presence/users', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userIds: [id] }),
-      }).catch((e) => {
+      fetchPresence(id).catch((e) => {
         console.error('Presence gagal', e.status ?? e.message)
         return null
       }),
