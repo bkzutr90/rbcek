@@ -216,7 +216,7 @@ function render(u) {
         row('Dibuat', created.toLocaleDateString('id-ID', { dateStyle: 'long' })),
         row('Umur akun', age),
         u.locale && localeName(u.locale) && row('Lokasi', localeName(u.locale)),
-        u.presence != null && row('Status', presenceText(u)),
+        row('Status', u.presence != null ? presenceText(u) : 'Tidak diketahui (data status tidak tersedia)'),
         u.avatarType && row('Tipe avatar', u.avatarType),
         u.primary && row('Grup utama', u.primary),
         u.official.length && row('Badge Roblox', u.official.join(', ')),
