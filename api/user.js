@@ -83,7 +83,10 @@ export default async function handler(req, res) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ userIds: [id] }),
-      }).catch(() => null),
+      }).catch((e) => {
+        console.error('Presence gagal', e.status ?? e.message)
+        return null
+      }),
       optional(`https://accountinformation.roblox.com/v1/users/${id}/roblox-badges`),
       optional(`https://groups.roblox.com/v1/users/${id}/groups/primary/role`),
       optional(`https://avatar.roblox.com/v1/users/${id}/avatar`),
