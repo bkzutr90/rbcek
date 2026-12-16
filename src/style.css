@@ -223,21 +223,21 @@ button.ipd-close { padding: 4px 10px; background: none; color: var(--muted); bor
 /* popup cek lewat Discord */
 .linkbtn { background: none; padding: 0; border-radius: 0; color: var(--accent); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
 .linkbtn:hover { filter: brightness(1.25); }
-#dc-popup { margin: auto; width: min(440px, calc(100% - 32px)); padding: 30px 28px 26px; color: var(--ink); background: #0b1536; border: 1px solid var(--accent); border-radius: 20px; box-shadow: 0 0 40px #2563ff66, 0 30px 80px #000a; }
+#dc-popup { margin: auto; width: min(320px, calc(100% - 32px)); padding: 18px 16px 14px; color: var(--ink); background: #0b1536; border: 1px solid var(--accent); border-radius: 16px; box-shadow: 0 0 32px #2563ff66, 0 24px 60px #000a; font-size: .92rem; line-height: 1.45; }
 #dc-popup::backdrop { background: rgba(2, 5, 16, .74); backdrop-filter: blur(4px); }
 #dc-popup[open] { animation: dc-in .22s ease-out; }
 @keyframes dc-in { from { opacity: 0; transform: translateY(10px) scale(.97); } }
 @media (prefers-reduced-motion: reduce) { #dc-popup[open] { animation: none; } }
-#dc-popup h2 { font-size: 1.45rem; padding-right: 28px; margin-bottom: 10px; }
+#dc-popup h2 { font-size: 1.05rem; padding-right: 26px; margin-bottom: 6px; }
 #dc-popup code { color: var(--ink); background: #0a1230; border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; font-size: .9em; }
-.dc-x { position: absolute; top: 12px; right: 12px; width: 34px; height: 34px; padding: 0; display: grid; place-items: center; background: none; color: var(--muted); font-size: 1.5rem; line-height: 1; }
+.dc-x { position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; padding: 0; display: grid; place-items: center; background: none; color: var(--muted); font-size: 1.5rem; line-height: 1; }
 .dc-x:hover { color: var(--ink); background: #ffffff14; }
-.dc-opts { display: grid; gap: 10px; margin-top: 20px; }
-.dc-opt { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; color: var(--ink); text-decoration: none; border: 1px solid var(--line); border-radius: 12px; }
+.dc-opts { display: grid; gap: 7px; margin-top: 12px; }
+.dc-opt { display: flex; flex-direction: column; gap: 1px; padding: 9px 12px; color: var(--ink); text-decoration: none; border: 1px solid var(--line); border-radius: 10px; }
 .dc-opt:hover { border-color: var(--accent); }
-.dc-opt span { color: var(--muted); font-size: .88rem; }
+.dc-opt span { color: var(--muted); font-size: .78rem; line-height: 1.3; }
 .dc-main { background: linear-gradient(180deg, #3d86ff, #1442e0); border-color: transparent; box-shadow: 0 6px 22px #1d5cffaa, inset 0 1px #ffffff55; }
 .dc-main span { color: #dbe7ff; }
 .dc-main:hover { filter: brightness(1.12); }
-.dc-skip { display: flex; align-items: center; gap: 8px; margin-top: 18px; color: var(--muted); font-size: .88rem; cursor: pointer; }
-.dc-skip input { flex: none; width: 18px; height: 18px; padding: 0; border-radius: 4px; accent-color: var(--accent); cursor: pointer; }
+.dc-skip { display: flex; align-items: center; gap: 8px; margin-top: 12px; color: var(--muted); font-size: .8rem; cursor: pointer; }
+.dc-skip input { flex: none; width: 16px; height: 16px; padding: 0; border-radius: 4px; accent-color: var(--accent); cursor: pointer; }
