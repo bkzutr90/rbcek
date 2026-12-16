@@ -420,3 +420,7 @@ try {
     fetch('/api/hit', { method: 'POST', keepalive: true }).catch(() => {})
   }
 } catch {}
+
+// Tautan undang bot Discord: tampil hanya jika VITE_BOT_INVITE diisi saat build
+const invite = import.meta.env.VITE_BOT_INVITE
+if (invite) { const a = $('#bot-link'); a.href = invite; a.hidden = false }

@@ -13,6 +13,16 @@ const sign = (exp, secret) => createHmac('sha256', secret).update(String(exp)).d
 
 const onVercel = () => Boolean(process.env.VERCEL)
 
+// Bot Discord memanggil API dari server (bukan browser), jadi ia memakai rahasia sendiri (BOT_SECRET)
+// sebagai pengganti token sesi. Rate limit-nya terpisah dan lebih longgar.
+function isBot(req) {
+  const secret = process.env.BOT_SECRET
+  const sent = String(req.headers['x-bot-secret'] || '')
+  if (!secret || !sent) return false
+  const a = Buffer.from(sent), b = Buffer.from(secret)
+  return a.length === b.length && timingSafeEqual(a, b)
+}
+
 export function issueToken() {
   const exp = Date.now() + TOKEN_TTL
   const secret = process.env.API_SECRET
@@ -47,6 +57,16 @@ async function count(key) {
 
 // true = lanjut; false = respons error sudah dikirim
 export async function guard(req, res, { name, limit, token = true }) {
+  if (isBot(req)) {
+    try {
+      if ((await count(`rl:bot:${name}:${Math.floor(Date.now() / 60000)}`)) > limit * 10) {
+        res.setHeader('Retry-After', '60')
+        res.status(429).json({ error: 'Terlalu banyak permintaan. Coba lagi sekitar 1 menit.' })
+        return false
+      }
+    } catch (e) { console.error('rate limit bot gagal', e.message) }
+    return true
+  }
   if ((token || name === 'token') && !process.env.API_SECRET && onVercel()) {
     res.status(503).json({ error: 'API_SECRET belum diatur di server.' })
     return false
