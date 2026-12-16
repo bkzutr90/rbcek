@@ -421,6 +421,20 @@ try {
   }
 } catch {}
 
-// Tautan undang bot Discord: tampil hanya jika VITE_BOT_INVITE diisi saat build
-const invite = import.meta.env.VITE_BOT_INVITE
-if (invite) { const a = $('#bot-link'); a.href = invite; a.hidden = false }
+// Popup "cek lewat Discord": muncul setiap kali halaman dibuka. Hanya jika kotak "Jangan tampilkan lagi
+// hari ini" dicentang saat ditutup, popup disembunyikan sampai tengah malam (waktu setempat).
+// Tombol di footer membukanya kembali kapan saja. Penyimpanan dibungkus try/catch (bisa diblokir browser).
+{
+  const dlg = $('#dc-popup'), skip = $('#dc-skip'), KEY = 'dc-popup-hidden-until'
+  const hiddenUntil = () => { try { return Number(localStorage.getItem(KEY)) || 0 } catch { return 0 } }
+  const remember = () => {
+    if (!skip.checked) return
+    try { localStorage.setItem(KEY, String(new Date().setHours(24, 0, 0, 0))) } catch {}
+  }
+  const close = () => { remember(); if (dlg.open) dlg.close() }
+  $('#dc-open').addEventListener('click', () => { if (!dlg.open) dlg.showModal() })
+  $('#dc-close').addEventListener('click', close)
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) close() }) // klik di luar kotak
+  dlg.addEventListener('cancel', remember) // tombol Esc
+  if (typeof dlg.showModal === 'function' && Date.now() > hiddenUntil()) setTimeout(() => dlg.showModal(), 800)
+}
