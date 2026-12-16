@@ -432,7 +432,6 @@ try {
     try { localStorage.setItem(KEY, String(new Date().setHours(24, 0, 0, 0))) } catch {}
   }
   const close = () => { remember(); if (dlg.open) dlg.close() }
-  $('#dc-open').addEventListener('click', () => { if (!dlg.open) dlg.showModal() })
   $('#dc-close').addEventListener('click', close)
   dlg.addEventListener('click', (e) => { if (e.target === dlg) close() }) // klik di luar kotak
   dlg.addEventListener('cancel', remember) // tombol Esc
