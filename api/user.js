@@ -131,10 +131,13 @@ export default async function handler(req, res) {
 
     await trackCheck(user.name).catch((e) => console.error('hitung cek gagal', e.message))
 
-    // Catat pencarian untuk fitur Premium di /akun. Dilewati untuk bot Discord dan untuk pemilik akun itu sendiri.
+    // Catat pencarian untuk fitur Premium di /akun. Dilewati hanya untuk bot Discord dan untuk kartu profil
+    // otomatis di /akun (?self=1, hanya berlaku bila akun yang dilihat memang tertaut ke akun yang login).
+    // Mengecek akun sendiri lewat halaman pengecek tetap terhitung.
     if (!req.headers['x-bot-secret']) {
-      const me = await getUser(req).catch(() => null)
-      if (me?.roblox?.name?.toLowerCase() !== user.name.toLowerCase())
+      const me = req.query.self === '1' ? await getUser(req).catch(() => null) : null
+      const autoProfile = me?.roblox && Number(me.roblox.id) === Number(id)
+      if (!autoProfile)
         await logLookup(req, user.name).catch((e) => console.error('catat stalk gagal', e.message))
     }
 

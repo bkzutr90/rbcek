@@ -442,5 +442,5 @@ try {
 // Tombol akun di pojok: tampilkan username bila sudah masuk
 api('/api/auth?action=me')
   .then((r) => r.json())
-  .then((d) => { if (d.user) document.querySelector('#acct-link span').textContent = d.user.name })
+  .then((d) => { if (d.user) document.querySelectorAll('.acct-label').forEach((n) => (n.textContent = d.user.name)) })
   .catch(() => {})

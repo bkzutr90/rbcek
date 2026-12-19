@@ -31,7 +31,6 @@ async function api(url, opts = {}, retry = true) {
 const post = (action, body = {}) => api('/api/auth?action=' + action, { method: 'POST', body: JSON.stringify(body) })
 const rupiah = (n) => 'Rp' + Number(n).toLocaleString('id-ID')
 const dateOnly = (t) => new Date(t).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' })
-const dateTime = (t) => new Date(t).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }) + ' WIB'
 const countryName = (c) => { try { return c && new Intl.DisplayNames(['id'], { type: 'region' }).of(c) } catch { return c } }
 const place = (v) => [v.city, v.region, countryName(v.country)].filter(Boolean).join(', ') || 'Tidak diketahui'
 const netError = (e) => (e instanceof TypeError || e instanceof SyntaxError ? 'Gagal terhubung ke server. Coba lagi.' : e.message)
@@ -54,6 +53,7 @@ async function load() {
     state = d
     status.textContent = ''
   } catch (e) { status.textContent = netError(e); return }
+  document.querySelectorAll('.acct-label').forEach((n) => (n.textContent = state.user ? state.user.name : 'Masuk'))
   state.user ? renderMember() : renderGuest('login')
 }
 
@@ -106,7 +106,7 @@ function renderMember() {
   const help = el('section', { className: 'box acct-row' },
     el('div', {}, el('h3', { textContent: 'Ada kendala pembayaran?' }), el('span', { className: 'muted fine', textContent: 'Premium belum aktif atau lupa menulis kode? Kirim bukti bayar ke owner.' })),
     el('a', { className: 'ghost help-btn', href: OWNER_DISCORD, target: '_blank', rel: 'noopener', textContent: 'Chat owner di Discord' }))
-  app.replaceChildren(head, robloxBox(u), stalkBox, help)
+  app.replaceChildren(head, robloxBox(u), ...(u.roblox ? [profileBox(u)] : []), stalkBox, help)
   renderStalks(stalkBox)
 }
 
@@ -155,31 +155,191 @@ async function renderStalks(box) {
   timers.push(setInterval(() => { if (!document.hidden) draw() }, 30000))
 }
 
+// ---------- Profil Roblox (tampilan seperti hasil di halaman pengecek) ----------
+const safeImg = (u) => typeof u === 'string' && u.startsWith('https://')
+const num = (n) => (n == null ? '–' : Number(n).toLocaleString('id-ID'))
+
+function accountAge(from) {
+  const now = new Date()
+  let y = now.getFullYear() - from.getFullYear()
+  let m = now.getMonth() - from.getMonth()
+  let d = now.getDate() - from.getDate()
+  if (d < 0) { m--; d += new Date(now.getFullYear(), now.getMonth(), 0).getDate() }
+  if (m < 0) { y--; m += 12 }
+  const total = Math.floor((now - from) / 86400000)
+  const parts = [y && `${y} tahun`, m && `${m} bulan`, d && `${d} hari`].filter(Boolean)
+  return `${parts.join(' ') || 'Baru dibuat'} (${num(total)} hari)`
+}
+
+function localeName(code) {
+  try {
+    const [lang, region] = code.split(/[_-]/)
+    if (region) return new Intl.DisplayNames(['id'], { type: 'region' }).of(region.toUpperCase())
+    return new Intl.DisplayNames(['id'], { type: 'language' }).of(lang)
+  } catch { return null }
+}
+
+function presenceText(u) {
+  if (u.presence === 1) return 'Online'
+  if (u.presence === 3) return 'Online (di Studio)'
+  if (u.presence !== 2) return u.presence === 0 ? 'Offline (atau status disembunyikan)' : 'Tidak diketahui'
+  const name = u.game?.name || 'game'
+  const label = u.game?.url
+    ? el('a', { href: u.game.url, target: '_blank', rel: 'noopener', textContent: name, title: u.game.server ? 'Gabung ke server ini' : 'Buka halaman game' })
+    : name
+  return el('span', {}, 'Online (sedang bermain ', label, ')')
+}
+
+function profileBox(u) {
+  const title = el('h3', { textContent: 'Profil Roblox' })
+  const box = el('section', { className: 'box' }, title, el('p', { className: 'muted', textContent: 'Memuat profil…' }))
+  const run = async () => {
+    try {
+      const r = await api('/api/user?' + new URLSearchParams({ id: u.roblox.id, self: '1' }))
+      const d = await r.json()
+      if (!r.ok) throw new Error(d.error)
+      box.replaceChildren(title, profileCard(d))
+    } catch (e) {
+      const retry = el('button', { type: 'button', className: 'ghost', textContent: 'Coba lagi', onclick: () => { box.replaceChildren(title, el('p', { className: 'muted', textContent: 'Memuat profil…' })); run() } })
+      box.replaceChildren(title, el('p', { className: 'muted', textContent: netError(e) }), retry)
+    }
+  }
+  run()
+  return box
+}
+
+function profileCard(d) {
+  const created = new Date(d.created)
+  const row = (k, v) => (v ? el('div', {}, el('dt', { textContent: k }), el('dd', {}, v)) : null)
+  const stat = (label, value) => el('div', {}, el('strong', { textContent: num(value) }), el('span', { textContent: label }))
+  return el('div', { className: 'profile' },
+    el('div', { className: 'stage' }, safeImg(d.avatar) && el('img', { src: d.avatar, alt: `Avatar ${d.name}` })),
+    el('div', { className: 'info' },
+      el('h2', { textContent: d.displayName + (d.verified ? ' ✓' : '') }),
+      el('p', { className: 'muted', textContent: '@' + d.name }),
+      d.banned && el('p', { className: 'banned', textContent: 'Akun ini diblokir' }),
+      el('div', { className: 'stats' }, stat('Teman', d.friends), stat('Pengikut', d.followers), stat('Mengikuti', d.following)),
+      el('dl', { className: 'facts' },
+        row('User ID', String(d.id)),
+        row('Dibuat', created.toLocaleDateString('id-ID', { dateStyle: 'long' })),
+        row('Umur akun', accountAge(created)),
+        d.locale && localeName(d.locale) ? row('Lokasi', localeName(d.locale)) : null,
+        row('Status', d.presence != null ? presenceText(d) : 'Tidak diketahui (data status tidak tersedia)'),
+        row('Tipe avatar', d.avatarType),
+        row('Grup utama', d.primary),
+        d.official?.length ? row('Badge Roblox', d.official.join(', ')) : null,
+        row('Grup', d.groups ? `${num(d.groups.length)} grup` : 'Tidak dapat dimuat')),
+      el('h3', { textContent: 'Bio' }),
+      el('p', { className: 'bio', textContent: d.description || 'Bio kosong atau tidak tersedia.' }),
+      el('h3', { textContent: 'Nama pengguna sebelumnya' }),
+      el('p', { className: 'bio', textContent: d.history == null ? 'Tidak dapat dimuat.' : d.history.join(', ') || 'Tidak ada.' }),
+      el('a', { href: `https://www.roblox.com/users/${d.id}/profile`, target: '_blank', rel: 'noopener', textContent: 'Buka di Roblox' })))
+}
+
+// ---------- Daftar stalk: filter hari/tanggal/bulan/tahun + detail IP ----------
+const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
+const WEEKDAYS = [['1', 'Senin'], ['2', 'Selasa'], ['3', 'Rabu'], ['4', 'Kamis'], ['5', 'Jumat'], ['6', 'Sabtu'], ['0', 'Minggu']]
+const dateTimeY = (t) => new Date(t).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }) + ' WIB'
+// Pecah waktu ke tahun/bulan/tanggal/hari menurut WIB (UTC+7), apa pun zona waktu perangkat
+const wib = (t) => { const x = new Date(t + 7 * 3600e3); return { y: x.getUTCFullYear(), m: x.getUTCMonth(), d: x.getUTCDate(), wd: x.getUTCDay() } }
+const dms = (v, pos, neg) => {
+  const a = Math.abs(v), deg = Math.floor(a), min = Math.floor((a - deg) * 60), sec = ((a - deg) * 60 - min) * 60
+  return `${v.toFixed(4)} (${deg}° ${min}' ${sec.toFixed(2)}" ${v >= 0 ? pos : neg})`
+}
+
+// Pilihan filter & baris terpilih dipertahankan saat daftar diperbarui otomatis tiap 30 detik
+const FILTER_DEFAULT = { y: '', m: '', d: '', wd: '', sort: 'new' }
+let flt = { ...FILTER_DEFAULT }
+let picked = null
+
 function stalkTable(d) {
   const kpis = el('div', { className: 'kpis' },
     el('div', {}, el('strong', { textContent: d.count.toLocaleString('id-ID') }), el('span', { textContent: 'Kali di-stalk' })),
     el('div', {}, el('strong', { textContent: d.owner ? 'Selamanya' : dateOnly(d.premiumUntil) }), el('span', { textContent: 'Premium sampai' })))
   if (!d.items.length)
     return el('div', {}, kpis, el('p', { className: 'hint muted', textContent: 'Belum ada yang men-stalk sejak username disimpan. Halaman ini diperbarui otomatis.' }))
-  const withGeo = d.items.filter((v) => v.lat != null && v.lon != null)
-  const map = el('div', { className: 'ipd-map ipd-nomap muted', textContent: withGeo.length ? '' : 'Peta tersedia saat ada data lokasi.' })
-  const show = (v) => {
-    if (v.lat == null || v.lon == null) return
-    map.replaceChildren(el('iframe', { className: 'ipd-map', title: 'Peta lokasi perkiraan', loading: 'lazy', referrerPolicy: 'no-referrer',
-      src: `https://www.openstreetmap.org/export/embed.html?bbox=${v.lon - 0.6}%2C${v.lat - 0.4}%2C${v.lon + 0.6}%2C${v.lat + 0.4}&layer=mapnik&marker=${v.lat}%2C${v.lon}` }))
-    map.className = 'ipd-mapbox'
+
+  const ipBox = el('div', { className: 'ipd', hidden: true })
+  const result = el('div', {})
+  const count = el('p', { className: 'muted fine filter-count' })
+  let rows = []
+
+  // ----- Detail satu catatan (mirip panel detail IP di /admin) -----
+  const detail = (v, scroll) => {
+    const row = (label, value) => el('div', {}, el('span', { textContent: label }), el('b', { textContent: value || '–' }))
+    const hasMap = v.lat != null && v.lon != null
+    const close = el('button', { type: 'button', className: 'ipd-close', textContent: '✕', title: 'Tutup', onclick: () => { picked = null; ipBox.hidden = true; ipBox.replaceChildren(); mark() } })
+    ipBox.replaceChildren(
+      el('div', { className: 'ipd-head' }, el('h3', { textContent: `Detail IP: ${v.ip}` }), close),
+      el('div', { className: 'ipd-body' },
+        el('div', { className: 'ipd-rows' },
+          row('Waktu:', dateTimeY(v.t)), row('IP:', v.ip), row('Negara:', countryName(v.country)), row('Provinsi:', v.region), row('Kota:', v.city),
+          row('Latitude:', hasMap ? dms(v.lat, 'N', 'S') : ''), row('Longitude:', hasMap ? dms(v.lon, 'E', 'W') : ''), row('Perangkat:', v.device)),
+        el('div', { className: 'ipd-side' },
+          hasMap
+            ? el('iframe', { className: 'ipd-map', title: 'Peta lokasi perkiraan', loading: 'lazy', referrerPolicy: 'no-referrer',
+                src: `https://www.openstreetmap.org/export/embed.html?bbox=${v.lon - 0.6}%2C${v.lat - 0.4}%2C${v.lon + 0.6}%2C${v.lat + 0.4}&layer=mapnik&marker=${v.lat}%2C${v.lon}` })
+            : el('div', { className: 'ipd-map ipd-nomap muted', textContent: 'Peta tidak tersedia.' }))),
+      el('p', { className: 'muted ipd-note', textContent: 'IP hanya tersimpan sebagian dan lokasi hanya perkiraan tingkat kota (±10 km), jadi tidak cukup untuk mengidentifikasi seseorang.' }))
+    ipBox.hidden = false
+    if (scroll) ipBox.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
   }
-  if (withGeo.length) show(withGeo[0])
-  const rows = d.items.map((v) => el('tr', { className: v.lat != null ? 'clickable' : '', title: v.lat != null ? 'Klik untuk lihat di peta' : '', onclick: () => show(v) },
-    el('td', { textContent: dateTime(v.t) }),
-    el('td', { className: 'ip', textContent: v.ip }),
-    el('td', { textContent: place(v) }),
-    el('td', { textContent: v.device })))
-  return el('div', {}, kpis,
-    map,
-    el('div', { className: 'table-wrap' }, el('table', {},
-      el('thead', {}, el('tr', {}, ...['Waktu', 'IP', 'Lokasi', 'Perangkat'].map((h) => el('th', { textContent: h })))),
-      el('tbody', {}, ...rows))),
+  const mark = () => rows.forEach(([v, tr]) => tr.classList.toggle('sel', v.t === picked))
+  const choose = (v) => { picked = v.t; mark(); detail(v, true) }
+
+  // ----- Filter -----
+  const matches = (v) => {
+    const w = wib(v.t)
+    return (flt.y === '' || w.y === Number(flt.y)) && (flt.m === '' || w.m === Number(flt.m)) &&
+      (flt.d === '' || w.d === Number(flt.d)) && (flt.wd === '' || w.wd === Number(flt.wd))
+  }
+  const apply = () => {
+    const list = d.items.filter(matches).sort((a, b) => (flt.sort === 'old' ? a.t - b.t : b.t - a.t))
+    count.textContent = `Menampilkan ${list.length.toLocaleString('id-ID')} dari ${d.items.length.toLocaleString('id-ID')} catatan (waktu WIB).`
+    rows = list.map((v) => [v, el('tr', { className: 'clickable', title: 'Klik untuk detail IP & peta', onclick: () => choose(v) },
+      el('td', { textContent: dateTimeY(v.t) }),
+      el('td', { className: 'ip' }, el('button', { type: 'button', className: 'ip-link', textContent: v.ip, title: 'Lihat detail IP' })),
+      el('td', { textContent: place(v) }),
+      el('td', { textContent: v.device }))])
+    result.replaceChildren(list.length
+      ? el('div', { className: 'table-wrap' }, el('table', {},
+          el('thead', {}, el('tr', {}, ...['Waktu', 'IP', 'Lokasi', 'Perangkat'].map((h) => el('th', { textContent: h })))),
+          el('tbody', {}, ...rows.map((r) => r[1]))))
+      : el('p', { className: 'hint muted', textContent: 'Tidak ada catatan pada filter ini.' }))
+    mark()
+    const cur = list.find((v) => v.t === picked)
+    if (cur) detail(cur, false); else { ipBox.hidden = true; ipBox.replaceChildren() }
+  }
+
+  const years = [...new Set(d.items.map((v) => wib(v.t).y))].sort((a, b) => b - a)
+  const selects = {}
+  const field = (key, label, options) => {
+    const s = el('select', {}, el('option', { value: '', textContent: label }), ...options.map(([v, t]) => el('option', { value: String(v), textContent: t })))
+    s.setAttribute('aria-label', label)
+    s.value = flt[key]
+    s.addEventListener('change', () => { flt[key] = s.value; apply() })
+    selects[key] = s
+    return s
+  }
+  const sortSel = el('select', {}, el('option', { value: 'new', textContent: 'Terbaru dulu' }), el('option', { value: 'old', textContent: 'Terlama dulu' }))
+  sortSel.setAttribute('aria-label', 'Urutan')
+  sortSel.value = flt.sort
+  sortSel.addEventListener('change', () => { flt.sort = sortSel.value; apply() })
+  const reset = el('button', { type: 'button', className: 'ghost', textContent: 'Reset', onclick: () => {
+    flt = { ...FILTER_DEFAULT }
+    Object.values(selects).forEach((s) => (s.value = ''))
+    sortSel.value = 'new'
+    apply()
+  } })
+  const filters = el('div', { className: 'filters' },
+    field('wd', 'Semua hari', WEEKDAYS),
+    field('d', 'Semua tanggal', Array.from({ length: 31 }, (_, i) => [i + 1, String(i + 1)])),
+    field('m', 'Semua bulan', MONTHS.map((n, i) => [i, n])),
+    field('y', 'Semua tahun', years.map((y) => [y, String(y)])),
+    sortSel, reset)
+
+  apply()
+  return el('div', {}, kpis, filters, count, ipBox, result,
     el('p', { className: 'muted fine', textContent: 'IP ditampilkan sebagian dan lokasi hanya perkiraan tingkat kota, demi privasi pengunjung. Catatan disimpan 30 hari.' }))
 }
 

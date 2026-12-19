@@ -51,7 +51,7 @@ export async function logLookup(req, target) {
 }
 
 // Total dan daftar pencarian untuk akun Roblox milik pengguna, hanya sejak username itu disimpan
-export async function readStalks(u, limit = 50) {
+export async function readStalks(u, limit = KEEP) {
   const key = u.roblox.name.toLowerCase()
   const total = Number(await db.get('stalkn:' + key)) || 0
   const rows = await db.range('stalk:' + key, KEEP)
