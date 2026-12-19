@@ -41,7 +41,7 @@ const devApi = {
 export default defineConfig(({ mode }) => {
   // Membaca .env agar kunci Open Cloud tersedia untuk api/ saat dev
   const env = loadEnv(mode, process.cwd(), '')
-  for (const key of ['ROBLOX_API_KEY', 'UNIVERSE_ID', 'PLACE_ID', 'OWNER_KEY', 'API_SECRET', 'SAWERIA_USER', 'SAWERIA_STREAM_KEY'])
+  for (const key of ['ROBLOX_API_KEY', 'UNIVERSE_ID', 'PLACE_ID', 'OWNER_KEY', 'API_SECRET', 'SAWERIA_USER', 'SAWERIA_STREAM_KEY', 'DISCORD_BOT_TOKEN', 'OWNER_USERNAME', 'BOT_SECRET'])
     process.env[key] ||= env[key] || ''
   return {
     plugins: [devApi],

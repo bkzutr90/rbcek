@@ -53,9 +53,10 @@ function setCookie(res, value, maxAge) {
   res.setHeader('Set-Cookie', `${COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`)
 }
 
-export async function createSession(res, name) {
+// Sesi menyimpan "nama|versi". Mengganti password menaikkan u.sv, sehingga semua sesi lama otomatis tidak berlaku.
+export async function createSession(res, name, ver = 0) {
   const sid = randomBytes(32).toString('base64url')
-  await db.set('s:' + sha(sid), name, { ex: SESSION_TTL })
+  await db.set('s:' + sha(sid), `${name}|${ver}`, { ex: SESSION_TTL })
   setCookie(res, sid, SESSION_TTL)
 }
 
@@ -69,10 +70,13 @@ export async function destroySession(req, res) {
 export async function getUser(req) {
   const sid = cookies(req)[COOKIE]
   if (!sid || !/^[\w-]{20,100}$/.test(sid)) return null
-  const name = await db.get('s:' + sha(sid))
-  if (!name) return null
+  const stored = await db.get('s:' + sha(sid))
+  if (!stored) return null
+  const [name, ver = '0'] = stored.split('|')
   const raw = await db.get('u:' + name)
-  return raw ? JSON.parse(raw) : null
+  if (!raw) return null
+  const user = JSON.parse(raw)
+  return (Number(ver) || 0) === (user.sv || 0) ? user : null
 }
 
 export const saveUser = (u) => db.set('u:' + u.name, JSON.stringify(u))
@@ -101,9 +105,26 @@ export async function addPremium(u, months) {
 
 export const publicUser = (u) => ({
   name: u.name,
-  roblox: u.roblox ? { name: u.roblox.name, id: u.roblox.id, at: u.roblox.at } : null,
+  roblox: u.roblox ? { name: u.roblox.name, id: u.roblox.id, at: u.roblox.at, verified: u.roblox.verified === true } : null,
+  discord: u.discord ? { id: u.discord.id, at: u.discord.at } : null,
+  notify: { on: Boolean(u.notify?.on), webhook: Boolean(u.notify?.webhook), dm: Boolean(u.notify?.dm) },
   premium: isPremium(u),
   owner: isOwner(u),
   premiumUntil: u.premiumUntil || 0,
   code: 'RBC-' + u.code,
 })
+
+// Kode sekali pakai untuk verifikasi (bio Roblox / DM Discord)
+export const newCode = (prefix) => prefix + '-' + newPayCode()
+export const newDigits = () => String(randomBytes(4).readUInt32BE(0) % 1000000).padStart(6, '0')
+
+// Ganti password: hash baru + naikkan versi sesi (semua perangkat lain keluar), lalu buat sesi baru
+export async function setPassword(res, u, pw) {
+  u.pass = await hashPassword(pw)
+  u.sv = (u.sv || 0) + 1
+  await saveUser(u)
+  await createSession(res, u.name, u.sv)
+}
+
+// Riwayat pembayaran Premium (terbaru dulu)
+export const logPayment = (name, entry) => db.push('pays:' + name, JSON.stringify({ t: Date.now(), ...entry }), 50, 800 * 86400)

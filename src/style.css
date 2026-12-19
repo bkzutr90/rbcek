@@ -350,3 +350,32 @@ footer .fine { margin-top: 6px; }
   .profile .info { padding: 14px; }
   .filters select { flex-basis: 45%; }
 }
+
+/* ---- /akun: verifikasi, grafik, Discord, keamanan ---- */
+.pill.warn { color: #ffd479; border-color: #7a5a14; }
+.codebox.flat { padding-left: 0; margin-top: 8px; }
+.notice { border-color: #7a5a14; background: linear-gradient(135deg, rgba(122,90,20,.28), var(--panel) 70%); }
+.notice button { padding: 9px 16px; }
+.box .sub { margin-top: 16px; }
+.fold { margin-top: 10px; }
+.fold > summary { cursor: pointer; padding: 6px 0; font-weight: 700; color: var(--ink); }
+.fold > summary::marker { color: var(--accent); }
+.fold form { margin: 8px 0 0; padding: 12px; max-width: none; }
+.danger { background: linear-gradient(180deg, #e0524b, #a8241e) !important; box-shadow: 0 6px 22px #a8241e88, inset 0 1px #ffffff44 !important; }
+.danger-text { color: #ff8a84 !important; }
+.inline-row { display: flex; gap: 8px; margin-top: 10px; }
+.inline-row input { flex: 1; }
+.inline-row button { flex: none; }
+.box input[type=url] { width: 100%; margin-top: 10px; }
+.box .dc-skip { margin-top: 10px; }
+.acct .panel { margin: 12px 0 0; padding: 14px; background: rgba(8,15,40,.55); }
+.acct .panel h3 { margin-bottom: 8px; }
+.acct .panel ol { list-style: none; }
+.acct .panel li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.acct .panel li:first-child { border-top: 0; }
+.acct .tops { margin-top: 0; gap: 0 12px; }
+.acct .bar-head nav { margin: 0; padding: 0; }
+.acct .actions { margin-top: 14px; }
+.acct .actions button { padding: 10px 18px; background: linear-gradient(180deg, #3d86ff, #1442e0); border: 0; font-weight: 700; }
+.acct .actions button.ghost { background: none; border: 1px solid var(--line); }
+@media (max-width: 640px) { .acct .kpis { grid-template-columns: repeat(2, 1fr); } }

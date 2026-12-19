@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { guard } from './_guard.js'
 import { db, dbReady } from './_db.js'
-import { PRICE, readBody, addPremium } from './_auth.js'
+import { PRICE, readBody, addPremium, logPayment } from './_auth.js'
 
 // Webhook Saweria (Dashboard Saweria -> Integrasi -> Webhook): arahkan ke https://DOMAINMU/api/saweria
 // Env: SAWERIA_STREAM_KEY (Stream Key dari Saweria, dipakai memverifikasi tanda tangan)
@@ -41,5 +41,6 @@ export default async function handler(req, res) {
   if (!(await db.set('pay:' + b.id, name, { nx: true, ex: 400 * 86400 }))) return res.status(200).json({ ok: true, duplicate: true })
 
   await addPremium(JSON.parse(raw), months)
+  await logPayment(name, { id: b.id, amount, months, via: 'saweria' }).catch(() => {})
   res.status(200).json({ ok: true, matched: true, months })
 }

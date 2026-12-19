@@ -138,7 +138,7 @@ export default async function handler(req, res) {
       const me = req.query.self === '1' ? await getUser(req).catch(() => null) : null
       const autoProfile = me?.roblox && Number(me.roblox.id) === Number(id)
       if (!autoProfile)
-        await logLookup(req, user.name).catch((e) => console.error('catat stalk gagal', e.message))
+        await logLookup(req, user.name, id).catch((e) => console.error('catat stalk gagal', e.message))
     }
 
     res.setHeader('Cache-Control', 'private, max-age=30')

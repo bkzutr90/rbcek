@@ -3,6 +3,8 @@
 // tidak pernah tersimpan maupun sampai ke pemilik akun yang dicari.
 import { db, dbReady } from './_db.js'
 import { clientInfo } from './_stats.js'
+import { isPremium } from './_auth.js'
+import { sendWebhook, sendDm } from './_discord.js'
 
 const KEEP = 300 // entri terakhir per akun
 const LOG_TTL = 30 * 86400 // catatan disimpan 30 hari
@@ -37,17 +39,53 @@ export function parseDevice(ua = '') {
 // Koordinat dari header Vercel dibulatkan ke 1 desimal (~10 km): cukup untuk peta tingkat kota, bukan lokasi rumah
 const coarse = (v) => { const n = Number(v); return Number.isFinite(n) && v !== '' && v != null ? Math.round(n * 10) / 10 : null }
 
-export async function logLookup(req, target) {
+export async function logLookup(req, target, id) {
   if (!dbReady()) return
   const ua = String(req.headers['user-agent'] || '')
   if (/bot|crawl|spider|preview|headless/i.test(ua)) return
   const c = clientInfo(req)
   const key = target.toLowerCase()
-  await db.incr('stalkn:' + key, COUNT_TTL)
-  await db.push('stalk:' + key, JSON.stringify({
+  const entry = {
     t: Date.now(), ip: maskIp(c.ip), country: c.country, region: c.region, city: c.city,
     lat: coarse(req.headers['x-vercel-ip-latitude']), lon: coarse(req.headers['x-vercel-ip-longitude']), device: parseDevice(ua),
-  }), KEEP, LOG_TTL)
+  }
+  await db.incr('stalkn:' + key, COUNT_TTL)
+  await db.push('stalk:' + key, JSON.stringify(entry), KEEP, LOG_TTL)
+  if (id) await notifyStalk(id, entry).catch((e) => console.error('notifikasi stalk gagal', e.message))
+}
+
+const countryName = (c) => { try { return c && new Intl.DisplayNames(['id'], { type: 'region' }).of(c) } catch { return c } }
+const wibText = (t) => new Date(t).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }) + ' WIB'
+
+// Kirim notifikasi Discord ke pemilik akun Roblox yang dicek (hanya Premium + username terverifikasi)
+const MAX_NOTIFY_PER_MIN = 6
+export async function notifyStalk(robloxId, v) {
+  const owner = await db.get('rb:' + robloxId)
+  if (!owner) return
+  const raw = await db.get('u:' + owner)
+  if (!raw) return
+  const u = JSON.parse(raw)
+  const n = u.notify
+  if (!n?.on || !isPremium(u) || u.roblox?.verified !== true || Number(u.roblox.id) !== Number(robloxId)) return
+  if ((await db.incr(`nfc:${u.name}:${Math.floor(Date.now() / 60000)}`, 90)) > MAX_NOTIFY_PER_MIN) return
+  const place = [v.city, v.region, countryName(v.country)].filter(Boolean).join(', ') || 'Tidak diketahui'
+  const embed = {
+    title: '👀 Akunmu baru dicek',
+    description: `Seseorang baru saja mengecek **${u.roblox.name}**.`,
+    color: 0x4d8dff,
+    fields: [
+      { name: 'Waktu', value: wibText(v.t) },
+      { name: 'IP (sebagian)', value: '`' + v.ip + '`', inline: true },
+      { name: 'Perangkat', value: v.device, inline: true },
+      { name: 'Lokasi perkiraan', value: place },
+    ],
+    footer: { text: 'Cek Akun Roblox by Ferrsyz' },
+    timestamp: new Date(v.t).toISOString(),
+  }
+  const jobs = []
+  if (n.webhook) jobs.push(sendWebhook(n.webhook, { embeds: [embed] }))
+  if (n.dm && u.discord?.id) jobs.push(sendDm(u.discord.id, { embeds: [embed] }))
+  await Promise.allSettled(jobs)
 }
 
 // Total dan daftar pencarian untuk akun Roblox milik pengguna, hanya sejak username itu disimpan

@@ -35,6 +35,33 @@ const countryName = (c) => { try { return c && new Intl.DisplayNames(['id'], { t
 const place = (v) => [v.city, v.region, countryName(v.country)].filter(Boolean).join(', ') || 'Tidak diketahui'
 const netError = (e) => (e instanceof TypeError || e instanceof SyntaxError ? 'Gagal terhubung ke server. Coba lagi.' : e.message)
 
+// Jalankan aksi tombol: nonaktifkan tombol, tampilkan pesan, tangkap error
+async function run(btn, msg, fn) {
+  btn.disabled = true
+  status.textContent = msg
+  try { await fn() } catch (e) { status.textContent = netError(e) } finally { btn.disabled = false }
+}
+// Baca JSON jawaban; lempar Error berisi pesan server bila gagal
+async function must(r) {
+  const d = await r.json()
+  if (!r.ok) throw Object.assign(new Error(d.error), { data: d })
+  return d
+}
+function copyBtn(text) {
+  const b = el('button', { type: 'button', className: 'ghost', textContent: 'Salin' })
+  b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(text); b.textContent = 'Tersalin ✓' } catch { b.textContent = 'Salin manual' }
+    setTimeout(() => (b.textContent = 'Salin'), 1800)
+  })
+  return b
+}
+const codeBox = (text) => el('div', { className: 'codebox flat' }, el('code', { textContent: text }), copyBtn(text))
+const extLink = (href, text) => el('a', { href, target: '_blank', rel: 'noopener', textContent: text })
+const checkRow = (label, checked) => {
+  const input = el('input', { type: 'checkbox', checked })
+  return Object.assign(el('label', { className: 'dc-skip' }, input, label), { input })
+}
+
 // Kontak owner untuk kendala pembayaran
 const OWNER_DISCORD = 'https://discord.com/users/473850235727249439'
 const ownerLink = (text = 'Hubungi owner di Discord') =>
@@ -53,6 +80,7 @@ async function load() {
     state = d
     status.textContent = ''
   } catch (e) { status.textContent = netError(e); return }
+  if (!state.user) { pending = null; dcPending = false }
   document.querySelectorAll('.acct-label').forEach((n) => (n.textContent = state.user ? state.user.name : 'Masuk'))
   state.user ? renderMember() : renderGuest('login')
 }
@@ -88,8 +116,54 @@ function renderGuest(mode) {
   const hint = el('p', { className: 'muted fine', textContent: isLogin
     ? 'Belum punya akun? Pilih tab Daftar.'
     : 'Khusus pengguna 16+. Username 3–20 karakter (huruf kecil, angka, garis bawah), password minimal 6 karakter.' })
-  app.replaceChildren(tabs, form, hint)
+  const forgot = el('p', { className: 'muted fine' }, el('button', { type: 'button', className: 'linkbtn', textContent: 'Lupa password?', onclick: () => renderForgot() }))
+  app.replaceChildren(tabs, form, hint, ...(isLogin ? [forgot] : []))
   user.focus()
+}
+
+// ---------- Lupa password: akun tidak punya email, jadi lewat bio Roblox atau DM Discord ----------
+function renderForgot(method = 'roblox') {
+  const tab = (label, m) => el('button', { type: 'button', textContent: label, onclick: () => renderForgot(m) })
+  const tabs = el('nav', {}, tab('Lewat bio Roblox', 'roblox'), ...(state.discordBot ? [tab('Lewat Discord', 'discord')] : []))
+  tabs.children[method === 'roblox' ? 0 : 1]?.setAttribute('aria-pressed', 'true')
+  const back = el('button', { type: 'button', className: 'linkbtn', textContent: '← Kembali ke Masuk', onclick: () => renderGuest('login') })
+  const user = el('input', { name: 'username', placeholder: 'Username akun ini', autocomplete: 'username', maxLength: 20, required: true, spellcheck: false, autocapitalize: 'none' })
+  const rb = el('input', { placeholder: 'Username Roblox yang tertaut', maxLength: 20, required: true, spellcheck: false, autocapitalize: 'none' })
+  const btn = el('button', { textContent: method === 'roblox' ? 'Minta kode' : 'Kirim kode ke DM' })
+  const form = el('form', {}, user, ...(method === 'roblox' ? [rb] : []), btn)
+  const note = el('p', { className: 'muted fine', textContent: method === 'roblox'
+    ? 'Hanya untuk akun yang username Robloxnya sudah diverifikasi. Kamu akan menempel kode di bio Roblox untuk membuktikan akun ini milikmu.'
+    : 'Hanya untuk akun yang sudah menautkan Discord. Kode 6 digit dikirim lewat DM dari bot.' })
+  form.addEventListener('submit', (e) => {
+    e.preventDefault()
+    run(btn, 'Memproses…', async () => {
+      const d = await must(await post('forgot', { username: user.value, method, roblox: rb.value }))
+      renderForgotStep(method, user.value.trim().toLowerCase(), d.code)
+      status.textContent = method === 'discord' ? 'Jika akun ini punya Discord tertaut, kode sudah dikirim ke DM.' : ''
+    })
+  })
+  app.replaceChildren(tabs, form, note, el('p', { className: 'muted fine' }, back))
+  user.focus()
+}
+
+function renderForgotStep(method, name, code) {
+  const pass = el('input', { type: 'password', placeholder: 'Password baru (min. 6 karakter)', autocomplete: 'new-password', maxLength: 72, required: true })
+  const dcCode = el('input', { placeholder: 'Kode 6 digit dari DM', inputMode: 'numeric', maxLength: 6, required: true, autocomplete: 'one-time-code' })
+  const btn = el('button', { textContent: 'Atur password baru' })
+  const form = el('form', {}, ...(method === 'discord' ? [dcCode] : []), pass, btn)
+  form.addEventListener('submit', (e) => {
+    e.preventDefault()
+    run(btn, 'Memeriksa…', async () => {
+      await must(await post('reset', { username: name, password: pass.value, code: dcCode.value }))
+      await load()
+      status.textContent = 'Password diperbarui dan kamu sudah masuk.'
+    })
+  })
+  const intro = method === 'roblox'
+    ? [el('p', { className: 'muted', textContent: 'Tempel kode ini di Bio akun Roblox-mu, simpan, lalu isi password baru:' }), codeBox(code),
+       el('p', { className: 'muted fine' }, extLink('https://www.roblox.com/my/account#!/info', 'Buka pengaturan Roblox'), '. Kode berlaku 15 menit dan boleh dihapus dari bio setelah berhasil.')]
+    : [el('p', { className: 'muted', textContent: 'Masukkan kode dari DM Discord dan password barumu. Kode berlaku 10 menit.' })]
+  app.replaceChildren(...intro, form, el('p', { className: 'muted fine' }, el('button', { type: 'button', className: 'linkbtn', textContent: '← Mulai ulang', onclick: () => renderForgot(method) })))
 }
 
 // ---------- Sudah masuk: profil ----------
@@ -102,34 +176,66 @@ function renderMember() {
         el('span', { className: u.premium ? 'pill pill-on' : 'pill', textContent: u.owner ? 'Premium · Owner' : u.premium ? `Premium s/d ${dateOnly(u.premiumUntil)}` : 'Gratis' })),
       el('button', { className: 'ghost', textContent: 'Keluar', onclick: async () => { await post('logout').catch(() => {}); await load() } })))
 
-  const stalkBox = el('section', { className: 'box' })
+  const stalkBox = el('section', { className: 'box', id: 'stalk-box' })
   const help = el('section', { className: 'box acct-row' },
     el('div', {}, el('h3', { textContent: 'Ada kendala pembayaran?' }), el('span', { className: 'muted fine', textContent: 'Premium belum aktif atau lupa menulis kode? Kirim bukti bayar ke owner.' })),
     el('a', { className: 'ghost help-btn', href: OWNER_DISCORD, target: '_blank', rel: 'noopener', textContent: 'Chat owner di Discord' }))
-  app.replaceChildren(head, robloxBox(u), ...(u.roblox ? [profileBox(u)] : []), stalkBox, help)
+  app.replaceChildren(head, ...[premiumNotice(u)].filter(Boolean), robloxBox(u), ...(u.roblox ? [profileBox(u)] : []), stalkBox,
+    ...(u.roblox?.verified ? [notifyBox(u)] : []), ...(u.owner ? [] : [premiumBox(u)].filter(Boolean)), securityBox(u), help)
   renderStalks(stalkBox)
 }
 
+// Verifikasi kepemilikan: kode unik ditempel di bio Roblox, server membacanya sebelum username disimpan
+let pending = null // { name, id, code, until }
+
 function robloxBox(u) {
-  const input = el('input', { value: u.roblox?.name || '', placeholder: 'Username Roblox', maxLength: 20, spellcheck: false, autocapitalize: 'none', 'aria-label': 'Username Roblox' })
-  const btn = el('button', { textContent: u.roblox ? 'Ganti' : 'Simpan' })
-  const form = el('form', { className: 'inline' }, input, btn)
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault()
-    btn.disabled = true
-    status.textContent = 'Memeriksa akun Roblox…'
-    try {
-      const r = await post('roblox', { roblox: input.value })
-      const d = await r.json()
-      if (!r.ok) throw new Error(d.error)
+  const rb = u.roblox
+  const box = el('section', { className: 'box' }, el('h3', { textContent: 'Username Roblox' }))
+  if (pending) {
+    const verify = el('button', { type: 'button', textContent: 'Saya sudah menempel, verifikasi' })
+    verify.addEventListener('click', () => run(verify, 'Memeriksa bio Roblox…', async () => {
+      try {
+        await must(await post('roblox-verify'))
+      } catch (e) {
+        if (/kedaluwarsa/i.test(e.message)) { pending = null; renderMember() }
+        throw e
+      }
+      pending = null
       await load()
-      status.textContent = 'Username Roblox tersimpan.'
-    } catch (err) { status.textContent = netError(err) } finally { btn.disabled = false }
+      status.textContent = 'Akun Roblox terverifikasi ✓'
+    }))
+    box.append(
+      el('p', {}, 'Buktikan akun ', el('b', { textContent: pending.name }), ' milik kamu:'),
+      el('ol', { className: 'steps' },
+        el('li', {}, el('span', {}, 'Salin kode ini:'), codeBox(pending.code)),
+        el('li', {}, el('span', {}, 'Buka ', extLink('https://www.roblox.com/my/account#!/info', 'pengaturan Roblox'), ', tempel kode di kolom Bio (boleh bersama teks lain), lalu simpan.')),
+        el('li', {}, el('span', { textContent: 'Kembali ke sini dan klik tombol verifikasi.' }))),
+      el('div', { className: 'acct-row' }, verify, el('button', { type: 'button', className: 'ghost', textContent: 'Batal', onclick: () => { pending = null; renderMember() } })),
+      el('p', { className: 'muted fine', textContent: 'Kode berlaku 15 menit. Setelah berhasil, kode di bio boleh dihapus.' }))
+    return box
+  }
+
+  if (rb) box.append(el('div', { className: 'acct-row' }, el('strong', { textContent: rb.name }),
+    el('span', { className: rb.verified ? 'pill pill-on' : 'pill warn', textContent: rb.verified ? '✓ Terverifikasi' : 'Belum diverifikasi' })))
+  box.append(el('p', { className: 'muted fine', textContent: !rb
+    ? 'Akun Roblox yang ingin kamu pantau. Kamu akan diminta menempel kode di bio Roblox untuk membuktikan akun itu milikmu. Satu username Roblox hanya bisa dipasang di satu akun.'
+    : rb.verified
+      ? 'Bisa diganti 7 hari sekali; hitungan dimulai sejak username disimpan. Mengganti username butuh verifikasi bio lagi.'
+      : 'Tautan ini dibuat sebelum ada verifikasi. Verifikasi dulu supaya catatan stalk hanya bisa dilihat pemilik asli; tanpa itu, orang lain yang berhasil memverifikasi akun Roblox yang sama akan mengambil alih username ini.' }))
+
+  const input = el('input', { value: rb?.name || '', placeholder: 'Username Roblox', maxLength: 20, spellcheck: false, autocapitalize: 'none', 'aria-label': 'Username Roblox' })
+  const btn = el('button', { textContent: !rb ? 'Lanjut' : rb.verified ? 'Ganti' : 'Verifikasi' })
+  const form = el('form', { className: 'inline' }, input, btn)
+  form.addEventListener('submit', (e) => {
+    e.preventDefault()
+    run(btn, 'Memeriksa akun Roblox…', async () => {
+      const d = await must(await post('roblox', { roblox: input.value }))
+      if (d.pending) { pending = { ...d.pending, until: Date.now() + d.pending.ttl * 1000 }; renderMember(); status.textContent = '' }
+      else await load()
+    })
   })
-  return el('section', { className: 'box' },
-    el('h3', { textContent: 'Username Roblox' }),
-    el('p', { className: 'muted fine', textContent: 'Akun Roblox yang ingin kamu pantau. Satu username Roblox hanya bisa dipasang di satu akun. Bisa diganti 7 hari sekali; hitungan dimulai sejak username disimpan.' }),
-    form)
+  box.append(form)
+  return box
 }
 
 async function renderStalks(box) {
@@ -139,6 +245,10 @@ async function renderStalks(box) {
     box.replaceChildren(title, el('p', { className: 'muted', textContent: 'Simpan username Roblox dulu di atas untuk mulai mencatat.' }))
     return
   }
+  if (!u.roblox.verified) {
+    box.replaceChildren(title, el('p', { className: 'muted', textContent: 'Verifikasi kepemilikan akun Roblox di atas dulu. Catatan stalk hanya ditampilkan ke pemilik yang terbukti.' }))
+    return
+  }
   if (!u.premium) { box.replaceChildren(title, lockedPreview(), payBox()); return }
 
   box.replaceChildren(title, el('p', { className: 'muted', textContent: 'Memuat…' }))
@@ -146,7 +256,7 @@ async function renderStalks(box) {
     try {
       const r = await api('/api/auth?action=stalks')
       const d = await r.json()
-      if (r.status === 402) return load() // Premium habis
+      if (r.status === 402 || r.status === 403) return load() // Premium habis atau belum terverifikasi
       if (!r.ok) throw new Error(d.error)
       box.replaceChildren(title, stalkTable(d))
     } catch (e) { status.textContent = netError(e) }
@@ -339,7 +449,7 @@ function stalkTable(d) {
     sortSel, reset)
 
   apply()
-  return el('div', {}, kpis, filters, count, ipBox, result,
+  return el('div', {}, kpis, insights(d.items), filters, count, ipBox, result,
     el('p', { className: 'muted fine', textContent: 'IP ditampilkan sebagian dan lokasi hanya perkiraan tingkat kota, demi privasi pengunjung. Catatan disimpan 30 hari.' }))
 }
 
@@ -401,6 +511,201 @@ function startPolling() {
     } catch {}
   }, 6000)
   timers.push(id)
+}
+
+// ---------- Ringkasan & grafik stalk (dihitung dari catatan yang sudah ada) ----------
+const NS = 'http://www.w3.org/2000/svg'
+function svg(tag, attrs = {}, text) {
+  const n = document.createElementNS(NS, tag)
+  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v)
+  if (text != null) n.textContent = text
+  return n
+}
+const pad2 = (n) => String(n).padStart(2, '0')
+const wibDay = (t) => new Date(t + 7 * 3600e3).toISOString().slice(0, 10)
+const shortDay = (iso) => new Date(iso + 'T00:00:00Z').toLocaleDateString('id-ID', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+const bump = (m, k) => m.set(k, (m.get(k) || 0) + 1)
+
+function barChart({ values, labels, titles, label, every = 1, peak = false }) {
+  const W = 640, H = 190, L = 34, R = 8, T = 10, B = 26
+  const top = Math.max(2, Math.ceil(Math.max(...values, 1) / 2) * 2)
+  const y = (v) => T + (H - T - B) * (1 - v / top)
+  const slot = (W - L - R) / values.length, bw = Math.max(3, slot * 0.7)
+  const max = Math.max(...values)
+  const s = svg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart', role: 'img', 'aria-label': label })
+  for (const v of [0, top / 2, top])
+    s.append(svg('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), class: 'grid' }), svg('text', { x: L - 6, y: y(v) + 4, class: 'tick', 'text-anchor': 'end' }, num(Math.round(v))))
+  values.forEach((n, i) => {
+    const x = L + slot * i + (slot - bw) / 2
+    const bar = svg('rect', { x, y: y(n), width: bw, height: Math.max(0, y(0) - y(n)), rx: 3, class: peak && n === max && n > 0 ? 'bar peak' : 'bar' })
+    bar.append(svg('title', {}, titles[i]))
+    s.append(bar)
+    if (i % every === 0) s.append(svg('text', { x: x + bw / 2, y: H - 8, class: 'tick', 'text-anchor': 'middle' }, labels[i]))
+  })
+  return s
+}
+
+let chartDays = 14
+function insights(items) {
+  const now = Date.now()
+  const perDay = new Map(), city = new Map(), dev = new Map(), who = new Map()
+  const hours = Array(24).fill(0)
+  for (const v of items) {
+    bump(perDay, wibDay(v.t))
+    hours[new Date(v.t + 7 * 3600e3).getUTCHours()]++
+    bump(city, [v.city, countryName(v.country)].filter(Boolean).join(', ') || 'Tidak diketahui')
+    bump(dev, v.device || 'Tidak diketahui')
+    bump(who, `${v.ip} · ${v.device}`)
+  }
+  const repeat = [...who].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1])
+  const peakH = hours.indexOf(Math.max(...hours))
+  const kpi = (value, label) => el('div', {}, el('strong', { textContent: value }), el('span', { textContent: label }))
+  const kpis = el('div', { className: 'kpis' },
+    kpi(num(perDay.get(wibDay(now)) || 0), 'Hari ini'),
+    kpi(num(items.filter((v) => v.t >= now - 7 * 86400e3).length), '7 hari terakhir'),
+    kpi(`${pad2(peakH)}.00–${pad2((peakH + 1) % 24)}.00`, 'Jam tersibuk (WIB)'),
+    kpi(num(repeat.length), 'Pengunjung berulang'))
+
+  // Grafik harian dengan pilihan 7 / 14 / 30 hari
+  const dayChart = el('div', {})
+  const navBtns = [7, 14, 30].map((n) => el('button', { type: 'button', textContent: `${n} hari`, onclick: () => { chartDays = n; drawDays() } }))
+  const drawDays = () => {
+    navBtns.forEach((b, i) => b.setAttribute('aria-pressed', String([7, 14, 30][i] === chartDays)))
+    const days = Array.from({ length: chartDays }, (_, i) => wibDay(now - (chartDays - 1 - i) * 86400e3))
+    dayChart.replaceChildren(barChart({
+      values: days.map((d) => perDay.get(d) || 0), labels: days.map(shortDay), every: chartDays <= 7 ? 1 : chartDays <= 14 ? 2 : 4,
+      titles: days.map((d) => `${shortDay(d)}: ${num(perDay.get(d) || 0)} stalk`), label: 'Grafik stalk per hari (WIB)',
+    }))
+  }
+  drawDays()
+  const panel = (title, ...kids) => el('div', { className: 'panel' }, el('h3', { textContent: title }), ...kids)
+  const list = (m, empty = 'Belum ada data.') => {
+    const rows = [...m].sort((a, b) => b[1] - a[1]).slice(0, 5)
+    return rows.length ? el('ol', {}, ...rows.map(([k, n]) => el('li', {}, el('span', { textContent: k }), el('b', { textContent: `${num(n)}×` })))) : el('p', { className: 'muted fine', textContent: empty })
+  }
+  const hoursChart = barChart({
+    values: hours, labels: hours.map(pad2), every: 3, peak: true,
+    titles: hours.map((n, h) => `${pad2(h)}.00–${pad2((h + 1) % 24)}.00 WIB: ${num(n)} stalk`), label: 'Grafik stalk per jam (WIB)',
+  })
+  const repeatMap = new Map(repeat)
+  return el('div', {}, kpis,
+    el('div', { className: 'panel' }, el('div', { className: 'bar-head' }, el('h3', { textContent: 'Stalk per hari' }), el('nav', {}, ...navBtns)), dayChart),
+    panel('Jam tersibuk (WIB)', hoursChart),
+    el('div', { className: 'tops' }, panel('Kota teratas', list(city)), panel('Perangkat teratas', list(dev))),
+    panel('Pengunjung berulang', list(repeatMap, 'Belum ada pengunjung yang kembali.'),
+      el('p', { className: 'muted fine', textContent: 'Dikenali dari IP sebagian + perangkat yang sama, jadi hanya perkiraan. Dihitung dari catatan terakhir (maks. 300, disimpan 30 hari).' })))
+}
+
+// ---------- Notifikasi stalk ke Discord ----------
+let dcPending = false
+
+function notifyBox(u) {
+  const box = el('section', { className: 'box' }, el('h3', { textContent: 'Notifikasi stalk ke Discord' }))
+  if (!u.premium) {
+    box.append(el('p', { className: 'muted fine', textContent: 'Dapat pesan di Discord setiap ada yang mengecek akunmu. Khusus Premium.' }))
+    return box
+  }
+  const n = u.notify
+  const on = checkRow('Aktifkan notifikasi', n.on)
+  const hook = el('input', { type: 'url', placeholder: n.webhook ? 'Webhook tersimpan (tempel yang baru untuk mengganti)' : 'https://discord.com/api/webhooks/…', autocomplete: 'off', spellcheck: false, 'aria-label': 'URL webhook Discord' })
+  const dm = checkRow('Kirim juga lewat DM Discord', n.dm)
+  dm.input.disabled = !u.discord
+  const save = el('button', { type: 'button', textContent: 'Simpan' })
+  const test = el('button', { type: 'button', className: 'ghost', textContent: 'Kirim tes' })
+  const body = (extra = {}) => ({ on: on.input.checked, dm: dm.input.checked, ...(hook.value.trim() && { webhook: hook.value.trim() }), ...extra })
+  const send = (btn, msg, extra) => run(btn, msg, async () => { await must(await post('notify', body(extra))); await load(); status.textContent = extra?.test ? 'Pesan tes terkirim ke Discord.' : 'Pengaturan notifikasi tersimpan.' })
+  save.addEventListener('click', () => send(save, 'Menyimpan…'))
+  test.addEventListener('click', () => send(test, 'Mengirim tes…', { test: true }))
+  const clearHook = n.webhook && el('button', { type: 'button', className: 'ghost', textContent: 'Hapus webhook', onclick: (e) => run(e.target, 'Menghapus…', async () => { await must(await post('notify', { on: on.input.checked && n.dm, dm: n.dm, webhook: '' })); await load() }) })
+
+  box.append(
+    el('p', { className: 'muted fine', textContent: 'Isi webhook channel Discord-mu (Pengaturan Channel → Integrasi → Webhook) dan/atau tautkan ID Discord untuk DM. Pesan berisi waktu, IP sebagian, lokasi perkiraan, dan perangkat. Maksimal 6 notifikasi per menit.' }),
+    on, hook, ...(clearHook ? [clearHook] : []), dm)
+
+  if (state.discordBot) {
+    if (u.discord) {
+      box.append(el('p', { className: 'muted fine' }, `Discord tertaut: ${u.discord.id} `,
+        el('button', { type: 'button', className: 'linkbtn', textContent: 'Putuskan', onclick: (e) => run(e.target, 'Memutuskan…', async () => { await must(await post('discord-unlink')); await load() }) })))
+    } else {
+      const id = el('input', { placeholder: 'ID Discord (angka)', inputMode: 'numeric', maxLength: 25, autocomplete: 'off', 'aria-label': 'ID Discord' })
+      const code = el('input', { placeholder: 'Kode 6 digit dari DM', inputMode: 'numeric', maxLength: 6, autocomplete: 'one-time-code' })
+      const ask = el('button', { type: 'button', className: 'ghost', textContent: dcPending ? 'Kirim ulang kode' : 'Kirim kode ke DM' })
+      const ok = el('button', { type: 'button', className: 'ghost', textContent: 'Verifikasi' })
+      ask.addEventListener('click', () => run(ask, 'Mengirim kode…', async () => { await must(await post('discord-start', { id: id.value })); dcPending = true; renderMember(); status.textContent = 'Kode dikirim ke DM Discord-mu.' }))
+      ok.addEventListener('click', () => run(ok, 'Memeriksa…', async () => { await must(await post('discord-verify', { code: code.value })); dcPending = false; await load(); status.textContent = 'Discord tertaut ✓' }))
+      box.append(el('div', { className: 'inline-row' }, id, ask), ...(dcPending ? [el('div', { className: 'inline-row' }, code, ok)] : []),
+        el('p', { className: 'muted fine', textContent: 'Untuk DM: kamu harus satu server dengan bot dan mengizinkan DM dari anggota server. ID Discord juga dipakai untuk reset password.' }))
+    }
+  }
+  box.append(el('div', { className: 'actions' }, save, test))
+  return box
+}
+
+// ---------- Pengingat & riwayat Premium ----------
+const daysLeft = (u) => Math.ceil((u.premiumUntil - Date.now()) / 86400e3)
+
+function premiumNotice(u) {
+  if (u.owner) return null
+  let text
+  if (u.premium && daysLeft(u) <= 7) text = `Premium kamu berakhir dalam ${Math.max(daysLeft(u), 1)} hari (${dateOnly(u.premiumUntil)}). Perpanjang supaya catatan stalk tidak terkunci.`
+  else if (!u.premium && u.premiumUntil > 0) text = `Premium kamu berakhir pada ${dateOnly(u.premiumUntil)}. Perpanjang untuk membuka lagi fitur stalk.`
+  else return null
+  const go = el('button', { type: 'button', textContent: 'Perpanjang', onclick: () => { const d = document.getElementById('renew'); if (d) d.open = true; (d || document.getElementById('stalk-box'))?.scrollIntoView({ behavior: 'smooth', block: 'center' }) } })
+  return el('section', { className: 'box notice acct-row' }, el('span', { textContent: '⏰ ' + text }), go)
+}
+
+function premiumBox(u) {
+  if (!u.premium && !(u.premiumUntil > 0)) return null
+  const box = el('section', { className: 'box' }, el('h3', { textContent: 'Premium' }))
+  box.append(el('p', { className: u.premium ? '' : 'muted', textContent: u.premium ? `Aktif sampai ${dateOnly(u.premiumUntil)} · sisa ${num(Math.max(daysLeft(u), 0))} hari` : `Berakhir pada ${dateOnly(u.premiumUntil)}` }))
+  if (u.premium) box.append(el('details', { id: 'renew', className: 'fold' }, el('summary', { textContent: `Perpanjang (${rupiah(state.price)} / bulan)` }), payBox()))
+  const hist = el('div', {}, el('p', { className: 'muted fine', textContent: 'Memuat riwayat…' }))
+  box.append(el('h3', { className: 'sub', textContent: 'Riwayat pembayaran' }), hist)
+  api('/api/auth?action=payments').then(must).then((d) => {
+    hist.replaceChildren(d.items.length
+      ? el('div', { className: 'table-wrap' }, el('table', {},
+          el('thead', {}, el('tr', {}, ...['Tanggal', 'Jumlah', 'Bulan', 'Via'].map((h) => el('th', { textContent: h })))),
+          el('tbody', {}, ...d.items.map((p) => el('tr', {}, el('td', { textContent: dateOnly(p.t) }), el('td', { textContent: p.amount ? rupiah(p.amount) : '–' }), el('td', { textContent: `+${p.months}` }), el('td', { textContent: p.via === 'owner' ? 'Manual (owner)' : 'Saweria' }))))))
+      : el('p', { className: 'muted fine', textContent: 'Belum ada riwayat. Hanya pembayaran sejak fitur ini aktif yang tercatat.' }))
+  }).catch((e) => hist.replaceChildren(el('p', { className: 'muted fine', textContent: netError(e) })))
+  return box
+}
+
+// ---------- Keamanan: ganti password & hapus akun ----------
+function securityBox(u) {
+  const pw = (ph, ac) => el('input', { type: 'password', placeholder: ph, autocomplete: ac, maxLength: 72, required: true })
+  const cur = pw('Password saat ini', 'current-password'), next = pw('Password baru (min. 6 karakter)', 'new-password'), again = pw('Ulangi password baru', 'new-password')
+  const chBtn = el('button', { textContent: 'Ganti password' })
+  const chForm = el('form', {}, cur, next, again, chBtn)
+  chForm.addEventListener('submit', (e) => {
+    e.preventDefault()
+    if (next.value !== again.value) { status.textContent = 'Password baru dan pengulangannya tidak sama.'; return }
+    run(chBtn, 'Menyimpan…', async () => {
+      await must(await post('password', { current: cur.value, next: next.value }))
+      await load()
+      status.textContent = 'Password diganti. Perangkat lain otomatis keluar.'
+    })
+  })
+
+  const box = el('section', { className: 'box' }, el('h3', { textContent: 'Keamanan' }),
+    el('details', { className: 'fold' }, el('summary', { textContent: 'Ganti password' }), chForm))
+  if (u.owner) return box.appendChild(el('p', { className: 'muted fine', textContent: 'Akun owner tidak bisa dihapus dari sini.' })), box
+
+  const dpw = pw('Password', 'current-password')
+  const confirm = el('input', { placeholder: 'Ketik HAPUS untuk konfirmasi', autocomplete: 'off', required: true })
+  const delBtn = el('button', { className: 'danger', textContent: 'Hapus akun permanen' })
+  const delForm = el('form', {}, el('p', { className: 'muted fine', textContent: 'Akun, tautan Roblox, Discord, dan sisa Premium akan dihapus permanen dan tidak bisa dikembalikan.' }), dpw, confirm, delBtn)
+  delForm.addEventListener('submit', (e) => {
+    e.preventDefault()
+    if (confirm.value.trim() !== 'HAPUS') { status.textContent = 'Ketik HAPUS (huruf besar) untuk melanjutkan.'; return }
+    run(delBtn, 'Menghapus akun…', async () => {
+      await must(await post('delete', { password: dpw.value }))
+      await load()
+      status.textContent = 'Akunmu sudah dihapus.'
+    })
+  })
+  box.append(el('details', { className: 'fold' }, el('summary', { className: 'danger-text', textContent: 'Hapus akun' }), delForm))
+  return box
 }
 
 load()

@@ -1,0 +1,27 @@
+// Pengiriman pesan Discord: webhook milik pengguna atau DM lewat bot (DISCORD_BOT_TOKEN).
+const API = 'https://discord.com/api/v10'
+export const WEBHOOK_RE = /^https:\/\/(?:discord|discordapp)\.com\/api\/(?:v\d+\/)?webhooks\/\d{15,25}\/[\w-]{20,120}$/
+export const DISCORD_ID_RE = /^\d{15,25}$/
+export const botReady = () => Boolean(process.env.DISCORD_BOT_TOKEN)
+
+export async function sendWebhook(url, payload) {
+  if (!WEBHOOK_RE.test(url)) throw new Error('Webhook tidak valid.')
+  const r = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: 'Cek Akun Roblox', allowed_mentions: { parse: [] }, ...payload }),
+    signal: AbortSignal.timeout(3500),
+  })
+  if (!r.ok) throw Object.assign(new Error('webhook ' + r.status), { status: r.status })
+}
+
+export async function sendDm(userId, payload) {
+  if (!botReady()) throw new Error('Bot Discord belum diatur di server.')
+  if (!DISCORD_ID_RE.test(userId)) throw new Error('ID Discord tidak valid.')
+  const headers = { Authorization: `Bot ${process.env.DISCORD_BOT_TOKEN}`, 'Content-Type': 'application/json' }
+  const ch = await fetch(`${API}/users/@me/channels`, { method: 'POST', headers, body: JSON.stringify({ recipient_id: userId }), signal: AbortSignal.timeout(3500) })
+  if (!ch.ok) throw Object.assign(new Error('dm channel ' + ch.status), { status: ch.status })
+  const { id } = await ch.json()
+  const r = await fetch(`${API}/channels/${id}/messages`, { method: 'POST', headers, body: JSON.stringify({ allowed_mentions: { parse: [] }, ...payload }), signal: AbortSignal.timeout(3500) })
+  if (!r.ok) throw Object.assign(new Error('dm send ' + r.status), { status: r.status })
+}
