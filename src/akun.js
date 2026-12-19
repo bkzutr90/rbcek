@@ -192,7 +192,7 @@ function robloxBox(u) {
   const rb = u.roblox
   const box = el('section', { className: 'box' }, el('h3', { textContent: 'Username Roblox' }))
   if (pending) {
-    const verify = el('button', { type: 'button', textContent: 'Saya sudah menempel, verifikasi' })
+    const verify = el('button', { type: 'button', className: 'primary', textContent: 'Saya sudah menempel, verifikasi' })
     verify.addEventListener('click', () => run(verify, 'Memeriksa bio Roblox…', async () => {
       try {
         await must(await post('roblox-verify'))

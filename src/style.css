@@ -379,3 +379,7 @@ footer .fine { margin-top: 6px; }
 .acct .actions button { padding: 10px 18px; background: linear-gradient(180deg, #3d86ff, #1442e0); border: 0; font-weight: 700; }
 .acct .actions button.ghost { background: none; border: 1px solid var(--line); }
 @media (max-width: 640px) { .acct .kpis { grid-template-columns: repeat(2, 1fr); } }
+
+/* tombol utama di luar <form> (mis. verifikasi bio) */
+.acct button.primary { padding: 12px 22px; color: #fff; font-weight: 700; background: linear-gradient(180deg, #3d86ff, #1442e0); box-shadow: 0 6px 22px #1d5cffaa, inset 0 1px #ffffff55; }
+.acct button.primary:hover:not(:disabled) { filter: brightness(1.15); }
