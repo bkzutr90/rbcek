@@ -9,6 +9,7 @@
 </head>
 <body>
   <main>
+    <a class="acct-link" id="acct-link" href="/akun"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>Masuk / Daftar</span></a>
     <div class="scene" aria-hidden="true"><i></i><i></i><i></i></div>
     <header>
       <img class="hero-art" src="/karakter.png" alt="" onerror="this.remove()" />
@@ -25,9 +26,19 @@
       <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 5 14h6l-1 8 9-13h-6Z"/></svg><strong>Praktis</strong><span>Cukup username</span></li>
       <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-6M12 20V4M19 20V9"/></svg><strong>Data publik</strong><span>Dari API Roblox</span></li>
     </ul>
+    <a class="teaser" href="/akun">
+      <span class="teaser-badge">BARU</span>
+      <span class="teaser-body">
+        <strong>Siapa yang men-stalk akunmu? 👀</strong>
+        <span>Lihat berapa kali akun Robloxmu dicek, kapan, dari kota mana, dan pakai perangkat apa. Premium Rp15.000/bulan.</span>
+      </span>
+      <span class="teaser-go" aria-hidden="true">›</span>
+    </a>
     <p id="status" role="status"></p>
     <section id="result"></section>
-    <footer class="muted">Made with 💖 by Ferrsyz.</footer>
+    <footer class="muted">Made with 💖 by Ferrsyz.
+      <p class="fine">Pencarian dicatat (waktu, perkiraan lokasi, jenis perangkat, IP sebagian) dan dapat dilihat pemilik akun yang dicari bila ia berlangganan Premium.</p>
+    </footer>
   </main>
   <dialog id="dc-popup" aria-labelledby="dc-title">
     <button id="dc-close" class="dc-x" type="button" aria-label="Tutup">×</button>

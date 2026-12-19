@@ -438,3 +438,9 @@ try {
   dlg.addEventListener('cancel', remember) // tombol Esc
   if (typeof dlg.showModal === 'function' && Date.now() > hiddenUntil()) setTimeout(() => dlg.showModal(), 800)
 }
+
+// Tombol akun di pojok: tampilkan username bila sudah masuk
+api('/api/auth?action=me')
+  .then((r) => r.json())
+  .then((d) => { if (d.user) document.querySelector('#acct-link span').textContent = d.user.name })
+  .catch(() => {})

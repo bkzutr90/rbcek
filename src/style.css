@@ -241,3 +241,71 @@ button.ipd-close { padding: 4px 10px; background: none; color: var(--muted); bor
 .dc-main:hover { filter: brightness(1.12); }
 .dc-skip { display: flex; align-items: center; gap: 8px; margin-top: 12px; color: var(--muted); font-size: .8rem; cursor: pointer; }
 .dc-skip input { flex: none; width: 16px; height: 16px; padding: 0; border-radius: 4px; accent-color: var(--accent); cursor: pointer; }
+
+/* Akun, profil, dan fitur Premium (/akun) */
+.acct-link { position: fixed; top: calc(14px + env(safe-area-inset-top, 0px)); right: 14px; z-index: 20; display: flex; align-items: center; gap: 8px; max-width: 60vw; padding: 8px 16px; color: var(--ink); font-size: .9rem; font-weight: 700; text-decoration: none; background: var(--panel); border: 1px solid var(--accent); border-radius: 999px; box-shadow: 0 0 22px #2563ff55, inset 0 0 14px #2563ff22; backdrop-filter: blur(10px); }
+.acct-link:hover { filter: brightness(1.2); }
+.acct-link svg { flex: none; width: 18px; height: 18px; fill: none; stroke: #8fbaff; stroke-width: 1.8; stroke-linejoin: round; filter: drop-shadow(0 0 5px #4d8dff); }
+.acct-link span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fine { font-size: .8rem; }
+footer .fine { margin-top: 6px; }
+.acct { max-width: 760px; }
+.acct h1 { font-size: clamp(1.8rem, 5vw, 2.6rem); }
+.acct-back { position: relative; z-index: 2; display: inline-block; font-size: .9rem; text-decoration: none; }
+.acct nav { justify-content: center; }
+.acct form { flex-direction: column; gap: 10px; }
+.acct form.inline { flex-direction: row; max-width: none; margin: 12px 0 0; padding: 0; border: 0; background: none; box-shadow: none; }
+.acct form p, .acct > .fine { text-align: center; }
+.acct > #app > .fine { margin-top: 6px; }
+.box { position: relative; margin-top: 14px; padding: 20px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 24px 60px #0006, 0 0 30px #2563ff22; backdrop-filter: blur(12px); }
+.box h2 { font-size: 1.5rem; margin-bottom: 6px; }
+.box h3 { font-size: 1rem; margin-bottom: 6px; }
+.acct-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.ghost { padding: 9px 14px; background: none; color: var(--ink); border: 1px solid var(--line); font-weight: 500; }
+.ghost:hover:not(:disabled) { border-color: var(--accent); }
+.pill { display: inline-block; padding: 2px 11px; font-size: .78rem; font-weight: 700; color: var(--muted); border: 1px solid var(--line); border-radius: 99px; }
+.pill-on { color: #fff; border-color: transparent; background: linear-gradient(180deg, #3d86ff, #1442e0); box-shadow: 0 0 16px #2563ffaa, inset 0 1px #ffffff55; }
+.paybtn { display: inline-block; padding: 12px 22px; color: #fff; font-weight: 700; text-align: center; text-decoration: none; background: linear-gradient(180deg, #3d86ff, #1442e0); border-radius: 10px; box-shadow: 0 6px 22px #1d5cffaa, inset 0 1px #ffffff55; }
+.paybtn:hover { filter: brightness(1.15); }
+.paybox { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.steps { list-style: none; counter-reset: step; display: grid; gap: 10px; margin: 12px 0 16px; }
+.steps li { counter-increment: step; display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.steps li::before { content: counter(step); flex: none; display: grid; place-items: center; width: 24px; height: 24px; font-size: .8rem; font-weight: 700; background: #0a1230; border: 1px solid var(--accent); border-radius: 50%; box-shadow: 0 0 10px #2563ff66; }
+.steps li > span { flex: 1; min-width: 200px; }
+.codebox { display: flex; align-items: center; gap: 8px; width: 100%; padding-left: 36px; }
+.codebox code { padding: 6px 12px; font-size: 1.05rem; font-weight: 700; letter-spacing: .08em; color: var(--ink); background: #0a1230; border: 1px solid var(--accent); border-radius: 8px; box-shadow: 0 0 14px #2563ff44; }
+.locked { position: relative; overflow: hidden; margin-top: 10px; border: 1px solid var(--line); border-radius: 12px; }
+.ghosts { padding: 8px 12px; filter: blur(5px); opacity: .6; pointer-events: none; }
+.ghosts i { display: block; height: 34px; margin: 8px 0; background: linear-gradient(90deg, #1a2b66, #12204f); border-radius: 8px; }
+.veil { position: absolute; inset: 0; display: grid; place-content: center; gap: 4px; padding: 12px; text-align: center; background: radial-gradient(circle, #050918dd, #050918aa); }
+.acct .kpis { grid-template-columns: repeat(2, 1fr); margin-top: 12px; }
+.acct .table-wrap { margin-top: 4px; }
+.acct .hint { padding: 20px 0 8px; }
+@media (max-width: 640px) {
+  .acct-link { padding: 6px 12px; font-size: .82rem; }
+  .acct-link svg { width: 15px; height: 15px; }
+  .acct .box { padding: 14px; }
+  .acct form { flex-direction: column; padding: 10px; }
+  .acct form.inline { flex-direction: row; padding: 0; }
+  .codebox { padding-left: 0; }
+  .acct-back { margin-top: 36px; }
+}
+
+.ipd-mapbox { margin: 12px 0; }
+.ipd-mapbox .ipd-map { width: 100%; height: 240px; border: 1px solid var(--line); border-radius: 12px; }
+.acct tr.clickable { cursor: pointer; }
+.acct tr.clickable:hover td { background: #4d8dff14; }
+
+/* Teaser fitur baru di halaman utama */
+.teaser { display: flex; align-items: center; gap: 14px; max-width: 640px; margin: 0 auto 20px; padding: 14px 18px; color: var(--ink); text-decoration: none; background: linear-gradient(135deg, rgba(29,85,238,.28), var(--panel) 60%); border: 1px solid var(--accent); border-radius: 14px; box-shadow: 0 0 28px #2563ff44, inset 0 0 20px #2563ff1a; transition: filter .2s, transform .2s; }
+.teaser:hover { filter: brightness(1.15); transform: translateY(-1px); }
+.teaser-badge { flex: none; padding: 3px 10px; font: italic 800 .8rem 'Exo 2', sans-serif; letter-spacing: .06em; color: #fff; background: linear-gradient(180deg, #3d86ff, #1442e0); border-radius: 99px; box-shadow: 0 0 16px #2563ffaa, inset 0 1px #ffffff55; }
+.teaser-body { display: flex; flex-direction: column; min-width: 0; line-height: 1.35; }
+.teaser-body span { color: var(--muted); font-size: .85rem; }
+.teaser-go { flex: none; margin-left: auto; font-size: 1.8rem; line-height: 1; color: #8fbaff; text-shadow: 0 0 10px #4d8dff; }
+@media (prefers-reduced-motion: reduce) { .teaser { transition: none; } }
+@media (max-width: 640px) {
+  .teaser { gap: 10px; padding: 10px 12px; margin-bottom: 12px; }
+  .teaser-body strong { font-size: .92rem; }
+  .teaser-body span { font-size: .78rem; }
+}

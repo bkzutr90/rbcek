@@ -1,6 +1,8 @@
 import { addRecent } from './_recent.js'
 import { guard } from './_guard.js'
 import { trackCheck } from './_stats.js'
+import { getUser } from './_auth.js'
+import { logLookup } from './_stalk.js'
 
 async function get(url, options) {
   const r = await fetch(url, { ...options, signal: AbortSignal.timeout(7000) })
@@ -128,6 +130,13 @@ export default async function handler(req, res) {
     await addRecent({ name: user.name, displayName: user.displayName, head: head0 }).catch((e) => console.error('recent gagal', e.message))
 
     await trackCheck(user.name).catch((e) => console.error('hitung cek gagal', e.message))
+
+    // Catat pencarian untuk fitur Premium di /akun. Dilewati untuk bot Discord dan untuk pemilik akun itu sendiri.
+    if (!req.headers['x-bot-secret']) {
+      const me = await getUser(req).catch(() => null)
+      if (me?.roblox?.name?.toLowerCase() !== user.name.toLowerCase())
+        await logLookup(req, user.name).catch((e) => console.error('catat stalk gagal', e.message))
+    }
 
     res.setHeader('Cache-Control', 'private, max-age=30')
     res.status(200).json({
