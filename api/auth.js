@@ -4,7 +4,7 @@ import { db, dbReady } from './_db.js'
 import {
   PRICE, USER_RE, hashPassword, checkPassword, readBody, createSession, destroySession,
   getUser, saveUser, isPremium, isOwner, OWNER_USERNAME, newPayCode, addPremium, publicUser,
-  newCode, newDigits, setPassword, logPayment,
+  newCode, newDigits, setPassword, logPayment, grantPremium, isPermanent,
 } from './_auth.js'
 import { readStalks, stalkBase } from './_stalk.js'
 import { findRobloxUser, fetchBio, bioHasCode } from './_roblox.js'
@@ -36,7 +36,8 @@ export default async function handler(req, res) {
   if (!(action in LIMITS)) return fail(res, 404, 'Aksi tidak dikenal.')
   if (req.method !== (GET_ACTIONS.has(action) ? 'GET' : 'POST')) return fail(res, 405, 'Metode tidak diizinkan.')
   if (!dbReady()) return fail(res, 503, 'Database (Redis) belum diatur di server.')
-  if (!(await guard(req, res, { name: 'auth-' + action, limit: LIMITS[action] }))) return
+  // grant dipanggil dari /admin dengan kunci owner (bukan token sesi), jadi tanpa token seperti /api/stats
+  if (!(await guard(req, res, { name: 'auth-' + action, limit: LIMITS[action], token: action !== 'grant' }))) return
   res.setHeader('Cache-Control', 'no-store')
 
   try {
@@ -336,7 +337,8 @@ async function setNotify(req, res, me) {
   res.status(200).json({ ok: true, user: publicUser(me) })
 }
 
-// Pemilik memberi Premium manual (mis. donasi tanpa kode): header x-owner-key, body {username, months}
+// Pemilik mengatur Premium dari /admin: header x-owner-key, body {username, mode: 'days'|'permanent'|'revoke', days}
+// mode 'lookup' hanya menampilkan status akun. (Tanpa mode, {months} lama tetap didukung.)
 async function grant(req, res) {
   if (!process.env.OWNER_KEY) return fail(res, 503, 'OWNER_KEY belum diatur di environment.')
   if (!ownerKeyOk(req.headers['x-owner-key'])) {
@@ -344,11 +346,24 @@ async function grant(req, res) {
     return fail(res, 401, 'Kunci owner salah.')
   }
   const body = await readBody(req)
-  const raw = await db.get('u:' + String(body.username || '').trim().toLowerCase())
-  if (!raw) return fail(res, 404, 'Username tidak ditemukan.')
-  const months = Math.min(Math.max(Math.floor(Number(body.months) || 1), 1), 12)
+  const name = String(body.username || '').trim().toLowerCase().replace(/^@/, '')
+  const raw = USER_RE.test(name) ? await db.get('u:' + name) : null
+  if (!raw) return fail(res, 404, 'Username login tidak ditemukan.')
   const target = JSON.parse(raw)
-  const until = await addPremium(target, months)
-  await logPayment(target.name, { amount: 0, months, via: 'owner' }).catch(() => {})
-  res.status(200).json({ ok: true, premiumUntil: until })
+  const info = () => ({ username: target.name, premium: isPremium(target), permanent: isPermanent(target) && !isOwner(target), owner: isOwner(target), premiumUntil: target.premiumUntil || 0, roblox: target.roblox?.name || null })
+
+  const mode = body.mode || (body.months ? 'days' : '')
+  if (mode === 'lookup') return res.status(200).json({ ok: true, ...info() })
+  if (isOwner(target)) return fail(res, 400, 'Akun owner sudah Premium selamanya.')
+
+  let days = 0
+  if (mode === 'days') {
+    days = body.days != null ? Number(body.days) : Number(body.months) * 30
+    if (!Number.isFinite(days) || days < 1 || days > 36500) return fail(res, 400, 'Jumlah hari harus 1–36500.')
+    days = Math.floor(days)
+  } else if (mode !== 'permanent' && mode !== 'revoke') return fail(res, 400, 'Mode tidak dikenal.')
+
+  await grantPremium(target, { days, permanent: mode === 'permanent', revoke: mode === 'revoke' })
+  await logPayment(target.name, { amount: 0, via: 'owner', ...(mode === 'days' ? { days } : mode === 'permanent' ? { permanent: true } : { revoked: true }) }).catch(() => {})
+  res.status(200).json({ ok: true, mode, ...info() })
 }

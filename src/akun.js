@@ -173,7 +173,7 @@ function renderMember() {
     el('div', { className: 'acct-row' },
       el('div', {},
         el('h2', { textContent: u.name }),
-        el('span', { className: u.premium ? 'pill pill-on' : 'pill', textContent: u.owner ? 'Premium · Owner' : u.premium ? `Premium s/d ${dateOnly(u.premiumUntil)}` : 'Gratis' })),
+        el('span', { className: u.premium ? 'pill pill-on' : 'pill', textContent: u.owner ? 'Premium · Owner' : u.permanent ? 'Premium · Permanen' : u.premium ? `Premium s/d ${dateOnly(u.premiumUntil)}` : 'Gratis' })),
       el('button', { className: 'ghost', textContent: 'Keluar', onclick: async () => { await post('logout').catch(() => {}); await load() } })))
 
   const stalkBox = el('section', { className: 'box', id: 'stalk-box' })
@@ -365,7 +365,7 @@ let picked = null
 function stalkTable(d) {
   const kpis = el('div', { className: 'kpis' },
     el('div', {}, el('strong', { textContent: d.count.toLocaleString('id-ID') }), el('span', { textContent: 'Kali di-stalk' })),
-    el('div', {}, el('strong', { textContent: d.owner ? 'Selamanya' : dateOnly(d.premiumUntil) }), el('span', { textContent: 'Premium sampai' })))
+    el('div', {}, el('strong', { textContent: d.owner || d.premiumUntil >= 1e14 ? 'Selamanya' : dateOnly(d.premiumUntil) }), el('span', { textContent: 'Premium sampai' })))
   if (!d.items.length)
     return el('div', {}, kpis, el('p', { className: 'hint muted', textContent: 'Belum ada yang men-stalk sejak username disimpan. Halaman ini diperbarui otomatis.' }))
 
@@ -645,7 +645,7 @@ function notifyBox(u) {
 const daysLeft = (u) => Math.ceil((u.premiumUntil - Date.now()) / 86400e3)
 
 function premiumNotice(u) {
-  if (u.owner) return null
+  if (u.owner || u.permanent) return null
   let text
   if (u.premium && daysLeft(u) <= 7) text = `Premium kamu berakhir dalam ${Math.max(daysLeft(u), 1)} hari (${dateOnly(u.premiumUntil)}). Perpanjang supaya catatan stalk tidak terkunci.`
   else if (!u.premium && u.premiumUntil > 0) text = `Premium kamu berakhir pada ${dateOnly(u.premiumUntil)}. Perpanjang untuk membuka lagi fitur stalk.`
@@ -657,15 +657,15 @@ function premiumNotice(u) {
 function premiumBox(u) {
   if (!u.premium && !(u.premiumUntil > 0)) return null
   const box = el('section', { className: 'box' }, el('h3', { textContent: 'Premium' }))
-  box.append(el('p', { className: u.premium ? '' : 'muted', textContent: u.premium ? `Aktif sampai ${dateOnly(u.premiumUntil)} · sisa ${num(Math.max(daysLeft(u), 0))} hari` : `Berakhir pada ${dateOnly(u.premiumUntil)}` }))
-  if (u.premium) box.append(el('details', { id: 'renew', className: 'fold' }, el('summary', { textContent: `Perpanjang (${rupiah(state.price)} / bulan)` }), payBox()))
+  box.append(el('p', { className: u.premium ? '' : 'muted', textContent: u.permanent ? 'Aktif permanen' : u.premium ? `Aktif sampai ${dateOnly(u.premiumUntil)} · sisa ${num(Math.max(daysLeft(u), 0))} hari` : `Berakhir pada ${dateOnly(u.premiumUntil)}` }))
+  if (u.premium && !u.permanent) box.append(el('details', { id: 'renew', className: 'fold' }, el('summary', { textContent: `Perpanjang (${rupiah(state.price)} / bulan)` }), payBox()))
   const hist = el('div', {}, el('p', { className: 'muted fine', textContent: 'Memuat riwayat…' }))
   box.append(el('h3', { className: 'sub', textContent: 'Riwayat pembayaran' }), hist)
   api('/api/auth?action=payments').then(must).then((d) => {
     hist.replaceChildren(d.items.length
       ? el('div', { className: 'table-wrap' }, el('table', {},
-          el('thead', {}, el('tr', {}, ...['Tanggal', 'Jumlah', 'Bulan', 'Via'].map((h) => el('th', { textContent: h })))),
-          el('tbody', {}, ...d.items.map((p) => el('tr', {}, el('td', { textContent: dateOnly(p.t) }), el('td', { textContent: p.amount ? rupiah(p.amount) : '–' }), el('td', { textContent: `+${p.months}` }), el('td', { textContent: p.via === 'owner' ? 'Manual (owner)' : 'Saweria' }))))))
+          el('thead', {}, el('tr', {}, ...['Tanggal', 'Jumlah', 'Durasi', 'Via'].map((h) => el('th', { textContent: h })))),
+          el('tbody', {}, ...d.items.map((p) => el('tr', {}, el('td', { textContent: dateOnly(p.t) }), el('td', { textContent: p.amount ? rupiah(p.amount) : '–' }), el('td', { textContent: p.permanent ? 'Permanen' : p.revoked ? 'Dicabut' : p.days ? `+${p.days} hari` : `+${p.months} bulan` }), el('td', { textContent: p.via === 'owner' ? 'Manual (owner)' : 'Saweria' }))))))
       : el('p', { className: 'muted fine', textContent: 'Belum ada riwayat. Hanya pembayaran sejak fitur ini aktif yang tercatat.' }))
   }).catch((e) => hist.replaceChildren(el('p', { className: 'muted fine', textContent: netError(e) })))
   return box

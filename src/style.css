@@ -383,3 +383,15 @@ footer .fine { margin-top: 6px; }
 /* tombol utama di luar <form> (mis. verifikasi bio) */
 .acct button.primary { padding: 12px 22px; color: #fff; font-weight: 700; background: linear-gradient(180deg, #3d86ff, #1442e0); box-shadow: 0 6px 22px #1d5cffaa, inset 0 1px #ffffff55; }
 .acct button.primary:hover:not(:disabled) { filter: brightness(1.15); }
+
+/* ---- /admin: beri Premium ---- */
+.admin form.grant { flex-wrap: wrap; gap: 8px; max-width: none; margin: 12px 0 8px; padding: 10px; box-shadow: none; }
+.admin form.grant input[type=text], .admin form.grant input:not([type]) { flex: 2 1 220px; }
+.admin form.grant input[type=number] { flex: 0 1 110px; }
+.admin form.grant select { flex: 1 1 140px; padding: 12px; color: var(--ink); background: #0a1230; border: 1px solid var(--line); border-radius: 10px; font: inherit; }
+.admin form.grant [hidden] { display: none; }
+.admin form.grant button.ghost { background: none; border: 1px solid var(--line); box-shadow: none; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.chip { padding: 5px 12px; font-size: .82rem; background: none; color: var(--ink); border: 1px solid var(--line); border-radius: 99px; }
+.chip:hover { border-color: var(--accent); }
+.chips[hidden] { display: none; }

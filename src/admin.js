@@ -105,6 +105,54 @@ function showIp(box, v) {
     .catch(() => paint({ decimal: '', hostname: '' }, 'error'))
 }
 
+// ---------- Beri Premium ke akun login ----------
+const PERM_MS = 1e14 // tanggal di atas ini = permanen
+const dateOnly = (t) => new Date(t).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' })
+const premiumText = (d) => d.owner ? 'Owner (selamanya)' : !d.premium ? 'Gratis' : d.premiumUntil >= PERM_MS ? 'Premium permanen' : `Premium sampai ${dateOnly(d.premiumUntil)}`
+
+function grantPanel() {
+  const user = el('input', { placeholder: 'Username login (bukan username Roblox)', maxLength: 21, spellcheck: false, autocapitalize: 'none', autocomplete: 'off', 'aria-label': 'Username login' })
+  const mode = el('select', { 'aria-label': 'Jenis pemberian' },
+    el('option', { value: 'days', textContent: 'Tambah hari' }), el('option', { value: 'permanent', textContent: 'Permanen' }), el('option', { value: 'revoke', textContent: 'Cabut Premium' }))
+  const days = el('input', { type: 'number', min: 1, max: 36500, value: 30, inputMode: 'numeric', 'aria-label': 'Jumlah hari' })
+  const presets = el('div', { className: 'chips' }, ...[7, 30, 90, 180, 365].map((n) =>
+    el('button', { type: 'button', className: 'chip', textContent: n === 365 ? '1 tahun' : n + ' hari', onclick: () => { mode.value = 'days'; days.value = n; sync() } })))
+  const out = el('p', { className: 'muted note', role: 'status' })
+  const check = el('button', { type: 'button', className: 'ghost', textContent: 'Cek akun' })
+  const go = el('button', { textContent: 'Terapkan' })
+  const form = el('form', { className: 'grant' }, user, mode, days, go, check)
+  const sync = () => { days.hidden = presets.hidden = mode.value !== 'days'; go.textContent = mode.value === 'revoke' ? 'Cabut' : mode.value === 'permanent' ? 'Jadikan permanen' : 'Beri Premium' }
+  mode.addEventListener('change', sync); sync()
+
+  const call = async (body) => {
+    const r = await fetch('/api/auth?action=grant', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-owner-key': sessionStorage.getItem('ownerKey') || '' }, body: JSON.stringify(body) })
+    const d = await r.json()
+    if (!r.ok) throw new Error(d.error)
+    return d
+  }
+  const guarded = async (btn, msg, fn) => {
+    btn.disabled = true; out.textContent = msg
+    try { await fn() } catch (e) { out.textContent = e instanceof TypeError || e instanceof SyntaxError ? 'Gagal terhubung ke server.' : e.message } finally { btn.disabled = false }
+  }
+  check.addEventListener('click', () => guarded(check, 'Memeriksa…', async () => {
+    const d = await call({ username: user.value, mode: 'lookup' })
+    out.textContent = `${d.username}: ${premiumText(d)}${d.roblox ? ` · Roblox: ${d.roblox}` : ''}`
+  }))
+  form.addEventListener('submit', (e) => {
+    e.preventDefault()
+    const m = mode.value, who = user.value.trim().toLowerCase().replace(/^@/, '')
+    const label = m === 'days' ? `menambah ${Number(days.value)} hari Premium ke` : m === 'permanent' ? 'menjadikan Premium PERMANEN untuk' : 'mencabut Premium dari'
+    if (!confirm(`Yakin ${label} "${who}"?`)) return
+    guarded(go, 'Memproses…', async () => {
+      const d = await call({ username: who, mode: m, days: Number(days.value) })
+      out.textContent = `✓ ${d.username}: ${premiumText(d)}`
+    })
+  })
+  return el('div', { className: 'panel' }, el('h3', { textContent: 'Beri Premium ke akun' }),
+    el('p', { className: 'muted note', textContent: 'Masukkan username login pengguna. Hari ditambahkan ke sisa Premium yang masih aktif; "Permanen" tidak pernah habis.' }),
+    form, presets, out)
+}
+
 function top(list, pick) {
   const count = new Map()
   for (const v of list) { const k = pick(v); count.set(k, (count.get(k) ?? 0) + 1) }
@@ -147,6 +195,7 @@ function render(data, range) {
     el('a', { href: `/?u=${encodeURIComponent(u.name)}`, target: '_blank', rel: 'noopener', textContent: 'Cek di checker' }))
 
   dash.replaceChildren(
+    grantPanel(),
     el('div', { className: 'kpis' }, stat('Kunjungan hari ini', today.hits), stat('Pengunjung unik hari ini', today.unique), stat(`Kunjungan ${range} hari`, total), stat(`Unik (total harian, ${range} hari)`, uniq)),
     el('p', { className: 'muted note', textContent: 'Kunjungan = berapa kali halaman dibuka (sekali per sesi tab). Unik = jumlah kombinasi IP + browser yang berbeda per hari; 4 kunjungan dari 1 perangkat dihitung 1 unik.' }),
     el('div', { className: 'panel' }, el('div', { className: 'bar-head' }, el('h3', { textContent: 'Kunjungan harian' }), ranges),

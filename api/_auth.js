@@ -86,6 +86,10 @@ export const saveUser = (u) => db.set('u:' + u.name, JSON.stringify(u))
 export const OWNER_USERNAME = (process.env.OWNER_USERNAME || 'bkzutr90').toLowerCase()
 export const isOwner = (u) => u?.name === OWNER_USERNAME
 
+// Premium permanen disimpan sebagai tanggal 31 Des 9999
+export const PERMANENT = 253402300799000
+export const isPermanent = (u) => Number(u?.premiumUntil) >= PERMANENT
+
 export const isPremium = (u) => isOwner(u) || Number(u?.premiumUntil) > Date.now()
 
 // Kode unik untuk ditulis di pesan Saweria (tanpa huruf/angka yang mirip)
@@ -103,6 +107,15 @@ export async function addPremium(u, months) {
   return u.premiumUntil
 }
 
+// Beri Premium manual oleh owner: tambah `days` hari, jadikan permanen, atau cabut
+export async function grantPremium(u, { days = 0, permanent = false, revoke = false }) {
+  if (revoke) u.premiumUntil = 0
+  else if (permanent) u.premiumUntil = PERMANENT
+  else if (!isPermanent(u)) u.premiumUntil = Math.max(Date.now(), Number(u.premiumUntil) || 0) + days * 86400e3
+  await saveUser(u)
+  return u.premiumUntil
+}
+
 export const publicUser = (u) => ({
   name: u.name,
   roblox: u.roblox ? { name: u.roblox.name, id: u.roblox.id, at: u.roblox.at, verified: u.roblox.verified === true } : null,
@@ -111,6 +124,7 @@ export const publicUser = (u) => ({
   premium: isPremium(u),
   owner: isOwner(u),
   premiumUntil: u.premiumUntil || 0,
+  permanent: isPermanent(u),
   code: 'RBC-' + u.code,
 })
 
