@@ -309,3 +309,5 @@ footer .fine { margin-top: 6px; }
   .teaser-body strong { font-size: .92rem; }
   .teaser-body span { font-size: .78rem; }
 }
+
+.help-btn { display: inline-block; text-decoration: none; border-radius: 10px; }

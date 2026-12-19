@@ -77,7 +77,12 @@ export async function getUser(req) {
 
 export const saveUser = (u) => db.set('u:' + u.name, JSON.stringify(u))
 
-export const isPremium = (u) => Number(u?.premiumUntil) > Date.now()
+// Akun owner: username tetap (env OWNER_USERNAME, bawaan bkzutr90), Premium selamanya.
+// Username ini dicadangkan: hanya bisa didaftarkan dengan OWNER_KEY (lihat auth.js), jadi tidak bisa direbut orang lain.
+export const OWNER_USERNAME = (process.env.OWNER_USERNAME || 'bkzutr90').toLowerCase()
+export const isOwner = (u) => u?.name === OWNER_USERNAME
+
+export const isPremium = (u) => isOwner(u) || Number(u?.premiumUntil) > Date.now()
 
 // Kode unik untuk ditulis di pesan Saweria (tanpa huruf/angka yang mirip)
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -98,6 +103,7 @@ export const publicUser = (u) => ({
   name: u.name,
   roblox: u.roblox ? { name: u.roblox.name, id: u.roblox.id, at: u.roblox.at } : null,
   premium: isPremium(u),
+  owner: isOwner(u),
   premiumUntil: u.premiumUntil || 0,
   code: 'RBC-' + u.code,
 })

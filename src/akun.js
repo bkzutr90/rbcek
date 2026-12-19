@@ -36,6 +36,11 @@ const countryName = (c) => { try { return c && new Intl.DisplayNames(['id'], { t
 const place = (v) => [v.city, v.region, countryName(v.country)].filter(Boolean).join(', ') || 'Tidak diketahui'
 const netError = (e) => (e instanceof TypeError || e instanceof SyntaxError ? 'Gagal terhubung ke server. Coba lagi.' : e.message)
 
+// Kontak owner untuk kendala pembayaran
+const OWNER_DISCORD = 'https://discord.com/users/473850235727249439'
+const ownerLink = (text = 'Hubungi owner di Discord') =>
+  el('a', { href: OWNER_DISCORD, target: '_blank', rel: 'noopener', textContent: text })
+
 let state = { user: null, price: 15000, payUrl: null }
 let timers = []
 const clearTimers = () => { timers.forEach(clearInterval); timers = [] }
@@ -64,13 +69,16 @@ function renderGuest(mode) {
   const btn = el('button', { textContent: isLogin ? 'Masuk' : 'Buat akun' })
   const age = el('input', { type: 'checkbox', required: true })
   const ageRow = el('label', { className: 'dc-skip' }, age, 'Saya berusia 16 tahun ke atas')
-  const form = el('form', {}, user, pass, ...(isLogin ? [] : [ageRow]), btn)
+  // Username owner (dicadangkan) butuh kunci owner saat mendaftar
+  const ownerKey = el('input', { type: 'password', placeholder: 'Kunci owner', autocomplete: 'off', hidden: true })
+  if (!isLogin) user.addEventListener('input', () => { ownerKey.hidden = user.value.trim().toLowerCase() !== 'bkzutr90' })
+  const form = el('form', {}, user, pass, ...(isLogin ? [] : [ownerKey, ageRow]), btn)
   form.addEventListener('submit', async (e) => {
     e.preventDefault()
     btn.disabled = true
     status.textContent = isLogin ? 'Masuk…' : 'Membuat akun…'
     try {
-      const r = await post(mode, { username: user.value, password: pass.value, age16: !isLogin && age.checked })
+      const r = await post(mode, { username: user.value, password: pass.value, age16: !isLogin && age.checked, ownerKey: ownerKey.value })
       const d = await r.json()
       if (!r.ok) throw new Error(d.error)
       await load()
@@ -91,11 +99,14 @@ function renderMember() {
     el('div', { className: 'acct-row' },
       el('div', {},
         el('h2', { textContent: u.name }),
-        el('span', { className: u.premium ? 'pill pill-on' : 'pill', textContent: u.premium ? `Premium s/d ${dateOnly(u.premiumUntil)}` : 'Gratis' })),
+        el('span', { className: u.premium ? 'pill pill-on' : 'pill', textContent: u.owner ? 'Premium · Owner' : u.premium ? `Premium s/d ${dateOnly(u.premiumUntil)}` : 'Gratis' })),
       el('button', { className: 'ghost', textContent: 'Keluar', onclick: async () => { await post('logout').catch(() => {}); await load() } })))
 
   const stalkBox = el('section', { className: 'box' })
-  app.replaceChildren(head, robloxBox(u), stalkBox)
+  const help = el('section', { className: 'box acct-row' },
+    el('div', {}, el('h3', { textContent: 'Ada kendala pembayaran?' }), el('span', { className: 'muted fine', textContent: 'Premium belum aktif atau lupa menulis kode? Kirim bukti bayar ke owner.' })),
+    el('a', { className: 'ghost help-btn', href: OWNER_DISCORD, target: '_blank', rel: 'noopener', textContent: 'Chat owner di Discord' }))
+  app.replaceChildren(head, robloxBox(u), stalkBox, help)
   renderStalks(stalkBox)
 }
 
@@ -117,7 +128,7 @@ function robloxBox(u) {
   })
   return el('section', { className: 'box' },
     el('h3', { textContent: 'Username Roblox' }),
-    el('p', { className: 'muted fine', textContent: 'Akun Roblox yang ingin kamu pantau. Bisa diganti 7 hari sekali; hitungan dimulai sejak username disimpan.' }),
+    el('p', { className: 'muted fine', textContent: 'Akun Roblox yang ingin kamu pantau. Satu username Roblox hanya bisa dipasang di satu akun. Bisa diganti 7 hari sekali; hitungan dimulai sejak username disimpan.' }),
     form)
 }
 
@@ -147,7 +158,7 @@ async function renderStalks(box) {
 function stalkTable(d) {
   const kpis = el('div', { className: 'kpis' },
     el('div', {}, el('strong', { textContent: d.count.toLocaleString('id-ID') }), el('span', { textContent: 'Kali di-stalk' })),
-    el('div', {}, el('strong', { textContent: dateOnly(d.premiumUntil) }), el('span', { textContent: 'Premium sampai' })))
+    el('div', {}, el('strong', { textContent: d.owner ? 'Selamanya' : dateOnly(d.premiumUntil) }), el('span', { textContent: 'Premium sampai' })))
   if (!d.items.length)
     return el('div', {}, kpis, el('p', { className: 'hint muted', textContent: 'Belum ada yang men-stalk sejak username disimpan. Halaman ini diperbarui otomatis.' }))
   const withGeo = d.items.filter((v) => v.lat != null && v.lon != null)
@@ -204,7 +215,7 @@ function payBox() {
       el('li', {}, el('span', {}, 'Tulis kode ini di kolom ', el('b', { textContent: 'Pesan' }), ' agar akunmu dikenali:'),
         el('div', { className: 'codebox' }, el('code', { textContent: u.code }), copy))),
     el('div', { className: 'acct-row' }, pay, check),
-    el('p', { className: 'muted fine', textContent: 'Premium aktif otomatis beberapa detik setelah pembayaran berhasil. Lupa menulis kode? Hubungi pemilik situs dengan bukti bayar.' }))
+    el('p', { className: 'muted fine' }, 'Premium aktif otomatis beberapa detik setelah pembayaran berhasil. Lupa menulis kode atau Premium belum aktif? ', ownerLink(), ' dengan bukti bayar.'))
 }
 
 async function refreshPremium() {

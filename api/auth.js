@@ -3,7 +3,7 @@ import { guard } from './_guard.js'
 import { db, dbReady } from './_db.js'
 import {
   PRICE, USER_RE, hashPassword, checkPassword, readBody, createSession, destroySession,
-  getUser, saveUser, isPremium, newPayCode, addPremium, publicUser,
+  getUser, saveUser, isPremium, isOwner, OWNER_USERNAME, newPayCode, addPremium, publicUser,
 } from './_auth.js'
 import { readStalks, stalkBase } from './_stalk.js'
 
@@ -15,6 +15,13 @@ const MAX_FAILS = 8 // salah password berturut-turut sebelum akun dikunci 15 men
 
 let dummy // untuk menyamakan waktu respons saat username tidak ada
 const fail = (res, code, error, extra = {}) => res.status(code).json({ error, ...extra })
+
+function ownerKeyOk(sent) {
+  const key = process.env.OWNER_KEY
+  if (!key) return false
+  const a = Buffer.from(String(sent || '')), b = Buffer.from(key)
+  return a.length === b.length && timingSafeEqual(a, b)
+}
 
 export default async function handler(req, res) {
   const action = String(req.query.action || '')
@@ -41,7 +48,7 @@ export default async function handler(req, res) {
     if (action === 'stalks') {
       if (!me.roblox) return fail(res, 400, 'Atur username Roblox dulu di profil.')
       if (!isPremium(me)) return fail(res, 402, 'Fitur ini khusus Premium.', { locked: true, price: PRICE })
-      return res.status(200).json({ ...(await readStalks(me)), premiumUntil: me.premiumUntil })
+      return res.status(200).json({ ...(await readStalks(me)), premiumUntil: me.premiumUntil || 0, owner: isOwner(me) })
     }
   } catch (e) {
     console.error('auth gagal', action, e.message)
@@ -59,6 +66,10 @@ async function register(req, res) {
   if (body.age16 !== true) return fail(res, 400, 'Fitur ini khusus pengguna berusia 16 tahun ke atas.')
   if (!USER_RE.test(name)) return fail(res, 400, 'Username 3–20 karakter: huruf kecil, angka, atau garis bawah.')
   if (pw.length < 6 || pw.length > 72) return fail(res, 400, 'Password minimal 6 karakter (maksimal 72).')
+  if (name === OWNER_USERNAME && !ownerKeyOk(body.ownerKey)) {
+    await new Promise((r) => setTimeout(r, 800))
+    return fail(res, 403, 'Username ini dicadangkan untuk owner. Isi kunci owner untuk mendaftar.', { needOwnerKey: true })
+  }
 
   const code = newPayCode()
   const user = { name, pass: await hashPassword(pw), created: Date.now(), roblox: null, premiumUntil: 0, code }
@@ -114,18 +125,22 @@ async function setRoblox(req, res, me) {
   }
   if (!found?.id) return fail(res, 404, `Akun Roblox “${input}” tidak ditemukan.`)
 
+  // 1 username Roblox hanya boleh dipasang di 1 akun (nx: yang lebih dulu menang, aman dari pendaftaran bersamaan)
+  const claim = 'rb:' + found.id
+  if (!(await db.set(claim, me.name, { nx: true })) && (await db.get(claim)) !== me.name)
+    return fail(res, 409, 'Username Roblox ini sudah dipasang di akun lain. Satu username hanya untuk satu akun.')
+  const old = me.roblox
   // base: jumlah pencarian sebelum disimpan, supaya hitungan hanya sejak sekarang
   me.roblox = { name: found.name, id: found.id, at: Date.now(), base: await stalkBase(found.name) }
-  await saveUser(me)
+  try { await saveUser(me) } catch (e) { await db.del(claim); throw e }
+  if (old && old.id !== found.id && (await db.get('rb:' + old.id)) === me.name) await db.del('rb:' + old.id) // lepas klaim lama
   res.status(200).json({ ok: true, user: publicUser(me) })
 }
 
 // Pemilik memberi Premium manual (mis. donasi tanpa kode): header x-owner-key, body {username, months}
 async function grant(req, res) {
-  const key = process.env.OWNER_KEY
-  if (!key) return fail(res, 503, 'OWNER_KEY belum diatur di environment.')
-  const a = Buffer.from(String(req.headers['x-owner-key'] || '')), b = Buffer.from(key)
-  if (a.length !== b.length || !timingSafeEqual(a, b)) {
+  if (!process.env.OWNER_KEY) return fail(res, 503, 'OWNER_KEY belum diatur di environment.')
+  if (!ownerKeyOk(req.headers['x-owner-key'])) {
     await new Promise((r) => setTimeout(r, 800))
     return fail(res, 401, 'Kunci owner salah.')
   }
