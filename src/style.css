@@ -462,3 +462,13 @@ button:where(.acct button:not([class])) { background: linear-gradient(180deg, #3
 .person span { display: flex; flex-direction: column; min-width: 0; line-height: 1.4; overflow-wrap: anywhere; }
 .person small { color: var(--muted); font-size: .85rem; }
 .acct .person button { width: auto; flex: none; }
+
+/* Tombol perpanjang/hadiah dibuat jelas, bukan sekadar teks lipat */
+.fold.renew > summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 18px; color: #fff; list-style: none; background: linear-gradient(180deg, #3d86ff, #1442e0); border-radius: 12px; }
+.fold.renew > summary::-webkit-details-marker { display: none; }
+.fold.renew > summary::after { content: '▼'; font-size: .8rem; }
+.fold.renew[open] > summary::after { content: '▲'; }
+.fold.renew > summary:hover { filter: brightness(1.12); }
+.pager { display: flex; justify-content: center; align-items: center; gap: 12px; margin-top: 10px; }
+.pager button { width: auto; padding: 7px 14px; }
+.pager button:disabled { opacity: .4; }

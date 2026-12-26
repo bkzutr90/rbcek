@@ -4,7 +4,7 @@ import { guard } from './_guard.js'
 import { trackCheck, trackSeen } from './_stats.js'
 import { getUser } from './_auth.js'
 import { logLookup } from './_stalk.js'
-import { dbReady } from './_db.js'
+import { db, dbReady } from './_db.js'
 import { reserve, readQuota, isVerified, FREE_LIMIT } from './_quota.js'
 
 async function get(url, options) {

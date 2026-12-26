@@ -790,15 +790,22 @@ function premiumBox(u) {
   }
   const box = el('section', { className: 'box' }, el('h3', { textContent: 'Premium' }))
   box.append(el('p', { className: u.premium ? '' : 'muted', textContent: u.permanent ? 'Aktif permanen' : u.premium ? `Aktif sampai ${dateOnly(u.premiumUntil)} · sisa ${num(Math.max(daysLeft(u), 0))} hari` : `Berakhir pada ${dateOnly(u.premiumUntil)}` }))
-  if (u.premium && !u.permanent) box.append(el('details', { id: 'renew', className: 'fold' }, el('summary', { textContent: 'Perpanjang atau hadiahkan' }), payBox()))
+  if (u.premium && !u.permanent) box.append(el('details', { id: 'renew', className: 'fold renew' }, el('summary', { textContent: '⭐ Perpanjang atau hadiahkan Premium' }), payBox()))
   const hist = el('div', {}, el('p', { className: 'muted fine', textContent: 'Memuat riwayat…' }))
   box.append(el('h3', { className: 'sub', textContent: 'Riwayat pembayaran' }), hist)
   api('/api/auth?action=payments').then(must).then((d) => {
-    hist.replaceChildren(d.items.length
-      ? el('div', { className: 'table-wrap' }, el('table', {},
+    if (!d.items.length) return hist.replaceChildren(el('p', { className: 'muted fine', textContent: 'Belum ada riwayat. Hanya pembayaran sejak fitur ini aktif yang tercatat.' }))
+    const PER = 5, pages = Math.ceil(d.items.length / PER)
+    const VIA = { owner: 'Manual (owner)', trial: 'Trial gratis', hadiah: 'Hadiah', voucher: 'Kode redeem', referral: 'Bonus ajak teman', saweria: 'Saweria' }
+    const show = (page) => {
+      const nav = (label, to, off) => el('button', { type: 'button', className: 'ghost', textContent: label, disabled: off, onclick: () => show(to) })
+      hist.replaceChildren(
+        el('div', { className: 'table-wrap' }, el('table', {},
           el('thead', {}, el('tr', {}, ...['Tanggal', 'Jumlah', 'Durasi', 'Via'].map((h) => el('th', { textContent: h })))),
-          el('tbody', {}, ...d.items.map((p) => el('tr', {}, el('td', { textContent: dateOnly(p.t) }), el('td', { textContent: p.amount ? rupiah(p.amount) : '–' }), el('td', { textContent: p.permanent ? 'Permanen' : p.revoked ? 'Dicabut' : p.days ? `+${p.days} hari` : `+${p.months} bulan` }), el('td', { textContent: p.via === 'owner' ? 'Manual (owner)' : p.via === 'trial' ? 'Trial gratis' : p.via === 'hadiah' ? 'Hadiah' : 'Saweria' }))))))
-      : el('p', { className: 'muted fine', textContent: 'Belum ada riwayat. Hanya pembayaran sejak fitur ini aktif yang tercatat.' }))
+          el('tbody', {}, ...d.items.slice(page * PER, (page + 1) * PER).map((p) => el('tr', {}, el('td', { textContent: dateOnly(p.t) }), el('td', { textContent: p.amount ? rupiah(p.amount) : '–' }), el('td', { textContent: p.permanent ? 'Permanen' : p.revoked ? 'Dicabut' : p.days ? `+${p.days} hari` : `+${p.months} bulan` }), el('td', { textContent: VIA[p.via] || p.via || '–' })))))),
+        pages > 1 ? el('div', { className: 'pager' }, nav('‹ Sebelumnya', page - 1, page === 0), el('span', { className: 'muted fine', textContent: `${page + 1} / ${pages}` }), nav('Berikutnya ›', page + 1, page === pages - 1)) : '')
+    }
+    show(0)
   }).catch((e) => hist.replaceChildren(el('p', { className: 'muted fine', textContent: netError(e) })))
   return box
 }
