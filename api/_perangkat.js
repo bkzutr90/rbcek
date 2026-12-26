@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto'
 import { db } from './_db.js'
 import { clientInfo } from './_stats.js'
+import { parseDevice } from './_stalk.js'
 import { sendDm, botReady } from './_discord.js'
 
 const TTL = 30 * 86400
@@ -9,9 +10,11 @@ const sha = (s) => createHash('sha256').update(s).digest('hex')
 const parse = (v) => { try { return JSON.parse(v) || [] } catch { return [] } }
 export const currentSid = (req) => /(?:^|;\s*)rbsid=([\w-]{20,100})/.exec(req.headers.cookie || '')?.[1]
 
+const deviceName = (req) => parseDevice(String(req.headers['user-agent'] || ''))
+
 function describe(req, h) {
   const c = clientInfo(req)
-  return { h, device: c.device || 'Tidak diketahui', place: [c.city, c.region, c.country].filter(Boolean).join(', ') || 'Lokasi tidak diketahui', t: Date.now() }
+  return { h, device: deviceName(req), place: [c.city, c.region, c.country].filter(Boolean).join(', ') || 'Lokasi tidak diketahui', t: Date.now() }
 }
 const save = (name, list) => db.set('devs:' + name, JSON.stringify(list.slice(0, 10)), { ex: TTL })
 
@@ -40,6 +43,8 @@ export async function listDevices(req, user) {
     const [name, ver] = String((await db.get('s:' + d.h)) || '').split('|')
     if (name === user.name && (Number(ver) || 0) === (user.sv || 0)) alive.push(d)
   }
+  // Catatan lama tersimpan tanpa nama perangkat: yang sedang dipakai bisa diisi ulang sekarang
+  for (const d of alive) if (d.h === mine && d.device === 'Tidak diketahui') d.device = deviceName(req)
   await save(user.name, alive)
   return alive.map(({ h, ...d }) => ({ ...d, current: h === mine }))
 }
