@@ -17,6 +17,10 @@
   const s = active[Math.floor(Math.random() * active.length)]
   const banner = s
     ? link(s.url, { className: 'sponsor' }, make('img', { src: s.image, alt: s.name, width: 1200, height: 300 }), make('small', { textContent: 'Sponsor' }))
-    : link(CONTACT, { className: 'sponsor sponsor-empty' }, make('b', { textContent: 'Pasang banner di sini' }), make('span', { textContent: 'Untuk server Discord & toko komunitas. Hubungi kami.' }))
+    : link(CONTACT, { className: 'sponsor sponsor-empty' },
+        make('em', { textContent: 'Slot iklan tersedia' }),
+        make('b', { textContent: 'Server atau tokomu, dilihat pemain Roblox' }),
+        make('span', { textContent: 'Bannermu tampil di halaman utama, tempat orang datang untuk cek akun.' }),
+        make('i', { textContent: 'Ambil slot ini →' }))
   footer.before(banner)
 })()

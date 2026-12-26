@@ -1,4 +1,4 @@
-// Total pengunjung bulan ini di bagian paling bawah halaman
+// Total kunjungan 30 hari, di bawah banner sponsor
 ;(async () => {
   try {
     const footer = document.querySelector('main footer')
@@ -9,9 +9,9 @@
     const box = document.createElement('p')
     box.className = 'visitors'
     const label = document.createElement('span'), num = document.createElement('b')
-    label.textContent = 'Total Visitor Bulan Ini:'
+    label.textContent = 'Total Visitor 30 Hari Terakhir:'
     num.textContent = total.toLocaleString('id-ID')
     box.append(label, num)
-    footer.after(box)
+    footer.before(box) // tepat di bawah banner sponsor
   } catch {} // gagal: angka tidak ditampilkan
 })()
