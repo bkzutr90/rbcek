@@ -1,3 +1,4 @@
+import { alertError } from './_alert.js'
 import { addRecent } from './_recent.js'
 import { guard } from './_guard.js'
 import { trackCheck, trackSeen } from './_stats.js'
@@ -196,6 +197,7 @@ export default async function handler(req, res) {
     res.status(200).json({ ...result, quota })
   } catch (e) {
     await slot?.refund().catch(() => {}) // gagal mengambil data: kuota dikembalikan
+    if (![400, 404, 429].includes(e.status)) await alertError('cek akun', e.message)
     if (byId && (e.status === 404 || e.status === 400))
       return res.status(404).json({ error: `Akun dengan ID ${idParam} tidak ditemukan.` })
     console.error('user gagal', e.status ?? e.message)

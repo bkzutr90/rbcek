@@ -31,6 +31,12 @@ export async function syncQuota(u) {
   for (let i = rb; i < Math.min(mine, FREE_LIMIT); i++) await db.incr(rbKey(u), KEEP)
 }
 
+// Bonus kuota: kurangi hitungan terpakai bulan ini
+export async function addBonus(u, req) {
+  await syncQuota(u)
+  for (const [k] of counters(u, req)) { await db.incr(k, KEEP); await db.decr(k); await db.decr(k) }
+}
+
 const openKey = (name, id) => `cek:${name}:${id}`
 
 export async function readQuota(u, req) {

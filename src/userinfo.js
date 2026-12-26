@@ -191,7 +191,10 @@ function announcePanel() {
   }
   return el('div', { className: 'tk' }, el('div', { className: 'tk-reply' },
     el('p', { className: 'muted', textContent: 'Satu baris satu pengumuman: Judul | isi. Kosongkan semua untuk kembali ke teks bawaan.' }), input,
-    el('div', {}, el('button', { type: 'button', className: 'tk-send', textContent: 'Simpan pengumuman', onclick: save }))))
+    el('div', {}, el('button', { type: 'button', className: 'tk-send', textContent: 'Simpan pengumuman', onclick: save }))),
+    el('div', {}, el('button', { type: 'button', textContent: '💾 Backup sekarang', onclick: async () => {
+      try { const d = await api('', { action: 'backup-now' }); toast.ok(`Backup terkirim: ${d.count} data`) } catch (e) { toast.error(e.message) }
+    } })))
 }
 
 function tabbed(panels) {

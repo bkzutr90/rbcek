@@ -5,6 +5,8 @@ import { guard } from './_guard.js'
 import { db, dbReady } from './_db.js'
 import { USER_RE, readBody, saveUser, hashPassword, grantPremium, logPayment, removeUser, addAppeal, appealMsgs, isOwner, isPremium, isPermanent } from './_auth.js'
 
+import { alertError } from './_alert.js'
+import { runBackup, backupReady } from './_backup.js'
 import { STATUSES, CATEGORIES, getTicket, saveTicket, allTickets, tellUser } from './_tiket.js'
 
 const fail = (res, code, error) => res.status(code).json({ error })
@@ -67,6 +69,7 @@ export default async function handler(req, res) {
     res.status(200).json({ users: rows.map(parse).filter(Boolean).map(view), unmatched: await list('pay:unmatched'), log: await list('adminlog'), vouchers: await vouchers(), announce: JSON.parse((await db.get('announce')) || 'null'), tickets: (await allTickets()).map((t) => ({ ...t, category: CATEGORIES[t.category] || t.category })) })
   } catch (e) {
     console.error('users gagal', e.message)
+    await alertError('admin', e.message)
     fail(res, 500, 'Terjadi kesalahan di server. Coba lagi.')
   }
 }
@@ -104,6 +107,10 @@ async function act(req, res) {
     }
     await db.push('adminlog', JSON.stringify({ t: Date.now(), action: body.action, target: code, note }), 50, 365 * 86400).catch(() => {})
     return res.status(200).json({ ok: true })
+  }
+  if (body.action === 'backup-now') {
+    if (!backupReady()) return fail(res, 503, 'Isi BACKUP_WEBHOOK_URL dan BACKUP_KEY dulu.')
+    return res.status(200).json({ ok: true, count: await runBackup() })
   }
   if (body.action === 'announce-save') {
     const items = (Array.isArray(body.items) ? body.items : []).slice(0, 8)

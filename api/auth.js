@@ -7,12 +7,14 @@ import {
   getUser, saveUser, isPremium, isOwner, OWNER_USERNAME, junkName, blockedText, bindDevice, blockIfAlt, appealToken, addAppeal, appealMsgs, newPayCode, addPremium, publicUser,
   newCode, newDigits, setPassword, logPayment, grantPremium, isPermanent, removeUser,
 } from './_auth.js'
-import { readQuota, syncQuota, reserve, hasOpened } from './_quota.js'
+import { addBonus, readQuota, syncQuota, reserve, hasOpened } from './_quota.js'
 import { readStalks, stalkBase, maskIp, parseDevice } from './_stalk.js'
 import { clientInfo, trackSeen } from './_stats.js'
 import { findRobloxUser, fetchBio, bioHasCode } from './_roblox.js'
 import { fetchPresence, fetchCloudUser } from './user.js'
 import { cloudReady, cloudFriends } from './_cloud.js'
+import { alertError } from './_alert.js'
+import { dailyBackup } from './_backup.js'
 import { recordLogin, listDevices } from './_perangkat.js'
 import { CATEGORIES, newId, getTicket, saveTicket, publicTicket, tellOwner } from './_tiket.js'
 import { sendWebhook, sendDm, botReady, notifyPremium, wibDate, WEBHOOK_RE, DISCORD_ID_RE } from './_discord.js'
@@ -23,7 +25,7 @@ export const config = { maxDuration: 60 }
 // aksi -> batas permintaan per menit per IP
 const LIMITS = {
   register: 5, login: 10, logout: 30, me: 60, roblox: 10, 'roblox-verify': 12, stalks: 30, grant: 10,
-  password: 6, trial: 5, delete: 4, forgot: 5, reset: 8, 'discord-start': 5, 'discord-verify': 10, 'discord-unlink': 10, notify: 10, payments: 20, 'bot-profile': 30, 'bot-cek': 30, 'bot-friends': 30, 'bot-watch': 5, announce: 30, sessions: 20, 'sessions-revoke': 5, support: 3, tickets: 30, 'ticket-reply': 6, suspended: 20, fav: 30, cards: 30, watch: 20, redeem: 10, 
+  password: 6, trial: 5, delete: 4, forgot: 5, reset: 8, 'discord-start': 5, 'discord-verify': 10, 'discord-unlink': 10, notify: 10, payments: 20, 'bot-profile': 30, 'bot-cek': 30, 'bot-friends': 30, 'bot-watch': 5, bulk: 3, checkin: 5, announce: 30, sessions: 20, 'sessions-revoke': 5, support: 3, tickets: 30, 'ticket-reply': 6, suspended: 20, fav: 30, cards: 30, watch: 20, redeem: 10, 
 }
 const GET_ACTIONS = new Set(['me', 'stalks', 'payments', 'bot-profile', 'bot-cek', 'bot-watch', 'bot-friends', 'cards', 'announce', 'sessions'])
 const TRIAL_DAYS = 7
@@ -70,6 +72,8 @@ export default async function handler(req, res) {
     const me = await getUser(req)
     if (action === 'fav') return await fav(req, res, me)
     if (action === 'cards') return await cards(res, me)
+    if (action === 'bulk') return await bulk(req, res, me)
+    if (action === 'checkin') return await checkin(req, res, me)
     if (action === 'sessions') return me ? res.status(200).json({ items: await listDevices(req, me) }) : fail(res, 401, 'Masuk dulu.')
     if (action === 'sessions-revoke') {
       if (req.method !== 'POST') return fail(res, 405, 'Metode tidak diizinkan.')
@@ -111,6 +115,7 @@ export default async function handler(req, res) {
     }
   } catch (e) {
     console.error('auth gagal', action, e.message)
+    await alertError('auth/' + (action in LIMITS ? action : 'lain'), e.message)
     return fail(res, 500, 'Terjadi kesalahan di server. Coba lagi.')
   }
 }
@@ -190,6 +195,46 @@ async function cards(res, me) {
     for (const u of users) items[u.requestedUsername.toLowerCase()] = { name: u.name, displayName: u.displayName, head: heads[u.id] || null }
   } catch (e) { console.error('kartu akun gagal', e.status ?? e.message) }
   res.status(200).json({ items })
+}
+
+// ---------- Cek banyak username (Premium) ----------
+async function bulk(req, res, me) {
+  if (req.method !== 'POST') return fail(res, 405, 'Metode tidak diizinkan.')
+  if (!me) return fail(res, 401, 'Masuk dulu.')
+  if (!isPremium(me)) return fail(res, 402, 'Cek banyak khusus Premium.')
+  const body = await readBody(req)
+  const names = [...new Set((Array.isArray(body.names) ? body.names : []).map((n) => String(n).trim().toLowerCase()).filter((n) => /^\w{3,20}$/.test(n)))].slice(0, 20)
+  if (!names.length) return fail(res, 400, 'Masukkan minimal satu username yang valid.')
+  const r = await fetch('https://users.roblox.com/v1/usernames/users', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ usernames: names, excludeBannedUsers: false }), signal: AbortSignal.timeout(7000) })
+  if (!r.ok) return fail(res, 502, 'Roblox tidak merespons. Coba lagi.')
+  const found = new Map(((await r.json()).data || []).map((u) => [u.requestedUsername.toLowerCase(), u.id]))
+  const safe = (url) => roblox(url).catch(() => null)
+  const items = []
+  // Bertahap 4 akun sekaligus supaya tidak kena batas Roblox
+  for (let i = 0; i < names.length; i += 4) {
+    items.push(...await Promise.all(names.slice(i, i + 4).map(async (name) => {
+      const id = found.get(name)
+      if (!id) return { name, found: false }
+      const [info, friends, followers] = await Promise.all([safe(`https://users.roblox.com/v1/users/${id}`), safe(`https://friends.roblox.com/v1/users/${id}/friends/count`), safe(`https://friends.roblox.com/v1/users/${id}/followers/count`)])
+      return { name: info?.name || name, found: true, id, displayName: info?.displayName ?? null, created: info?.created ?? null, banned: info?.isBanned ?? null, friends: friends?.count ?? null, followers: followers?.count ?? null }
+    })))
+  }
+  res.status(200).json({ items })
+}
+
+// ---------- Check-in harian: tiap 3 kali check-in = +1 kuota bulan ini ----------
+async function checkin(req, res, me) {
+  if (req.method !== 'POST') return fail(res, 405, 'Metode tidak diizinkan.')
+  if (!me) return fail(res, 401, 'Masuk dulu.')
+  if (isPremium(me)) return fail(res, 400, 'Akun Premium sudah tanpa batas.')
+  // Wajib verifikasi supaya tidak dipanen lewat banyak akun
+  if (me.roblox?.verified !== true) return fail(res, 403, 'Verifikasi akun Roblox dulu untuk ikut check-in.')
+  const day = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)
+  if (!(await db.set(`checkin:${me.roblox.id}:${day}`, '1', { nx: true, ex: 2 * 86400 }))) return fail(res, 409, 'Sudah check-in hari ini. Kembali besok.')
+  const points = await db.incr('checkinpt:' + me.roblox.id, 60 * 86400)
+  const bonus = points % 3 === 0
+  if (bonus) await addBonus(me, req)
+  res.status(200).json({ bonus, left: 3 - (points % 3 || 3), quota: await readQuota(me, req) })
 }
 
 // ---------- Kode voucher Premium (sekali pakai) ----------
@@ -803,6 +848,7 @@ async function watch(req, res, me) {
 // Dipanggil bot berkala. Tiap panggilan memeriksa 4 pengguna bergiliran.
 async function botWatch(req, res) {
   if (!isBot(req)) return fail(res, 403, 'Permintaan ditolak.')
+  await dailyBackup().catch((e) => { console.error('backup gagal', e.message); return alertError('backup', e.message) })
   const keys = (await db.keys('watch:')).sort()
   const at = (Number(await db.get('watchcursor')) || 0) % (keys.length || 1)
   const batch = keys.slice(at, at + 4)

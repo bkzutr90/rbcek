@@ -249,7 +249,7 @@ function renderDashboard(u, head, stalkBox, help) {
     premium: el('div', {}, ...[premiumNotice(u), u.owner ? null : premiumBox(u), help].filter(Boolean)),
     atur: el('div', {}, head, u.discord && !u.roblox?.verified ? el('section', { className: 'box' }, el('h3', { textContent: 'ID Discord kamu' }), el('p', { textContent: `${u.discord.id} (tertaut ✓)` })) : null, robloxBox(u), ...(u.roblox?.verified ? [notifyBox(u)] : []), securityBox(u)),
   }
-  panes.favorit = el('div', {}, favCard(u), watchCard(u))
+  panes.favorit = el('div', {}, favCard(u), watchCard(u), bulkCard(u))
   panes.bonus = el('div', {}, bonusCard(u))
   const names = { profil: 'Profil', stalk: 'Stalk', favorit: 'Favorit', premium: 'Premium', bonus: 'Kode Redeem', atur: 'Pengaturan' }
   const buttons = []
@@ -783,6 +783,7 @@ function premiumBox(u) {
     return el('section', { className: 'box' }, el('h3', { textContent: 'Premium: cek tanpa batas' }),
       el('p', { textContent: q && !q.unlimited ? `Paket gratis: sisa ${q.left} dari ${q.limit} cek bulan ini.${q.bonus ? ` Verifikasi akun Roblox di Pengaturan untuk tambah ${q.bonus}x.` : ''}` : '' }),
       el('p', { className: 'muted fine', textContent: 'Premium membuka cek akun tanpa batas, catatan stalk, dan notifikasi Discord.' }),
+      checkinButton(),
       ...[trialBox(u)].filter(Boolean), payBox())
   }
   const box = el('section', { className: 'box' }, el('h3', { textContent: 'Premium' }))
@@ -888,6 +889,39 @@ function personRow(name, button, note = '') {
       p?.head ? el('img', { src: p.head, alt: '', width: 52, height: 52 }) : el('i'),
       el('span', {}, el('b', { textContent: p?.displayName || user }), el('small', { textContent: `@${user}${note}` }))),
     button)
+}
+
+function checkinButton() {
+  const b = el('button', { type: 'button', className: 'ghost', textContent: '📅 Check-in harian (3x = +1 cek)' })
+  b.addEventListener('click', () => run(b, 'Memproses…', async () => {
+    const d = await must(await post('checkin'))
+    state.quota = d.quota
+    toast.ok(d.bonus ? `Kuota +1! Sisa ${d.quota.left} cek.` : `Check-in tersimpan. ${d.left}x lagi untuk bonus.`)
+  }))
+  return b
+}
+
+function bulkCard(u) {
+  if (!u.premium) return card('Cek banyak (Premium)', el('p', { className: 'muted', textContent: 'Cek sampai 20 username sekaligus dengan Premium.' }))
+  const input = el('textarea', { rows: 5, placeholder: 'Satu username per baris (maks. 20)', ariaLabel: 'Daftar username' })
+  const go = el('button', { type: 'submit', textContent: 'Cek semua' })
+  const out = el('div')
+  const form = el('form', {}, input, go)
+  form.addEventListener('submit', (e) => {
+    e.preventDefault()
+    run(go, 'Mengecek…', async () => {
+      const { items } = await must(await post('bulk', { names: input.value.split(/[\s,]+/).filter(Boolean) }))
+      const rows = [['Username', 'Nama tampilan', 'User ID', 'Dibuat', 'Banned', 'Teman', 'Pengikut'],
+        ...items.map((i) => i.found ? [i.name, i.displayName, i.id, i.created?.slice(0, 10), i.banned == null ? '' : i.banned ? 'Ya' : 'Tidak', i.friends, i.followers] : [i.name, 'Tidak ditemukan'])]
+      // Awalan ' mencegah nama yang diawali = + - @ dijalankan sebagai rumus di Excel
+      const cell = (v) => `"${String(v ?? '').replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`
+      const csv = '\ufeff' + rows.map((r) => r.map(cell).join(',')).join('\r\n')
+      out.replaceChildren(
+        el('a', { href: URL.createObjectURL(new Blob([csv], { type: 'text/csv' })), download: 'cek-akun.csv', textContent: '⬇ Unduh CSV' }),
+        el('div', { className: 'table-wrap' }, el('table', {}, el('tbody', {}, ...rows.map((r) => el('tr', {}, ...r.map((v) => el('td', { textContent: v ?? '–' }))))))))
+    })
+  })
+  return card('Cek banyak', form, out)
 }
 
 function favCard(u) {
