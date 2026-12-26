@@ -188,3 +188,14 @@ export async function historyItems(kind, date) {
     : (kind === 'akun' ? mem.seen : mem.hist).get(date) ?? []
   return [...items].sort((a, b) => b.t - a.t) // terbaru dulu (data lama hasil salinan belum berurutan)
 }
+
+// Pengunjung unik bulan berjalan (WIB): gabungan set harian, jadi orang yang sama hanya dihitung sekali
+export async function monthVisitors() {
+  const today = dayKey()
+  const month = today.slice(0, 7)
+  const dates = Array.from({ length: Number(today.slice(8)) }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`)
+  if (!shared) return new Set(dates.flatMap((d) => [...(mem.uniq.get(d) ?? [])])).size
+  const key = 'stats:um:' + month
+  const [{ result }] = await redis([['SUNIONSTORE', key, ...dates.map((d) => 'stats:u:' + d)], ['EXPIRE', key, String(DAY_TTL)]])
+  return Number(result) || 0
+}
