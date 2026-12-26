@@ -113,7 +113,20 @@ async function act(req, res) {
     const t = await getTesti(String(body.name || ''))
     if (!t) return fail(res, 404, 'Testimoni tidak ditemukan.')
     if (body.action === 'testi-delete') await db.del('testi:' + t.name)
-    else await saveTesti({ ...t, approved: true })
+    else {
+      // Hadiah 3 hari Premium saat disetujui, sekali saja per akun Roblox (hapus lalu kirim ulang tidak dapat lagi)
+      const u = JSON.parse((await db.get('u:' + t.name)) || 'null')
+      let bonus = t.bonus === true
+      if (u?.roblox?.id && !isPermanent(u) && !isOwner(u)) {
+        const flag = 'testibonus:' + u.roblox.id
+        if (await db.set(flag, t.name, { nx: true })) {
+          try { await grantPremium(u, { days: 3 }) } catch (e) { await db.del(flag); throw e }
+          bonus = true
+          await db.push('adminlog', JSON.stringify({ t: Date.now(), action: 'testi-bonus', target: t.name, note: '+3 hari Premium' }), 50, 365 * 86400).catch(() => {})
+        }
+      }
+      await saveTesti({ ...t, approved: true, bonus })
+    }
     return res.status(200).json({ ok: true })
   }
   if (body.action === 'backup-now') {
