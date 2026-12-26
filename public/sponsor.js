@@ -1,0 +1,22 @@
+// Slot sponsor. Isi daftar SPONSORS lalu deploy ulang.
+// image: taruh file di folder public/ (mis. '/sponsor-toko.webp'), rasio 4:1 (mis. 1200x300).
+// until: tanggal terakhir tayang (YYYY-MM-DD); lewat tanggal itu banner hilang sendiri.
+;(() => {
+  const SPONSORS = [
+    // { name: 'Server Contoh', url: 'https://discord.gg/xxxx', image: '/sponsor-contoh.webp', until: '2027-01-31' },
+  ]
+  const CONTACT = 'https://discord.gg/NE3Pnd8Qed' // tempat calon sponsor menghubungi kamu
+
+  const footer = document.querySelector('main footer')
+  if (!footer) return
+  const make = (tag, props = {}, ...c) => { const n = Object.assign(document.createElement(tag), props); n.append(...c); return n }
+  const link = (url, props, ...c) => make('a', { href: url, target: '_blank', rel: 'sponsored noopener', ...props }, ...c)
+
+  const active = SPONSORS.filter((s) => !s.until || Date.now() <= Date.parse(s.until + 'T23:59:59+07:00'))
+  // Bila sponsor lebih dari satu, tampil bergantian secara acak tiap halaman dibuka
+  const s = active[Math.floor(Math.random() * active.length)]
+  const banner = s
+    ? link(s.url, { className: 'sponsor' }, make('img', { src: s.image, alt: s.name, width: 1200, height: 300 }), make('small', { textContent: 'Sponsor' }))
+    : link(CONTACT, { className: 'sponsor sponsor-empty' }, make('b', { textContent: 'Pasang banner di sini' }), make('span', { textContent: 'Untuk server Discord & toko komunitas. Hubungi kami.' }))
+  footer.before(banner)
+})()
