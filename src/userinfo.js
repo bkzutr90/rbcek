@@ -55,7 +55,7 @@ function filtered() {
     .sort(SORTS[view.sort][1])
 }
 
-let vouchers = [], tickets = [], announce = null, adminLog = [], linked = new URLSearchParams(location.search).get('u')
+let vouchers = [], tickets = [], announce = null, testimonials = [], adminLog = [], linked = new URLSearchParams(location.search).get('u')
 const ACTIONS = { 'voucher-edit': 'Edit kode redeem', 'voucher-delete': 'Hapus kode redeem', voucher: 'Buat kode redeem', ban: 'Blokir', unban: 'Buka blokir', 'appeal-reject': 'Tolak banding', 'appeal-reply': 'Balas banding', days: 'Tambah Premium', permanent: 'Premium permanen', revoke: 'Cabut Premium', delete: 'Hapus akun', password: 'Reset password', logout: 'Keluarkan perangkat', 'unlink-roblox': 'Lepas Roblox', 'unlink-discord': 'Lepas Discord', 'reset-trial': 'Reset trial' }
 let tab = 'users', lastCode = ''
 const sheet = (head, rows, empty) => (rows.length
@@ -197,8 +197,15 @@ function announcePanel() {
     } })))
 }
 
+const testiPanel = () => el('div', { className: 'tk' }, ...(testimonials.length ? testimonials.map((t) => el('details', { open: true },
+  el('summary', {}, el('span', { className: 'tk-title' }, el('b', { textContent: `${t.name} ${'★'.repeat(t.rating)}` })), el('span', { className: 'tk-badge ' + (t.approved ? 'Resolved' : 'Pending'), textContent: t.approved ? 'Tampil' : 'Menunggu' })),
+  el('p', { className: 'tk-meta', textContent: t.text }),
+  el('div', { className: 'tk-foot' },
+    t.approved ? el('span') : el('button', { type: 'button', textContent: 'Setujui', onclick: () => ticketAct({ action: 'testi-approve', name: t.name }) }),
+    el('button', { type: 'button', className: 'tk-del', textContent: 'Hapus', onclick: () => ticketAct({ action: 'testi-delete', name: t.name }) })))) : [el('p', { className: 'muted', textContent: 'Belum ada testimoni.' })]))
+
 function tabbed(panels) {
-  const names = { users: `Pengguna (${users.length})`, voucher: `Kode Redeem (${vouchers.length})`, tiket: `Tiket (${tickets.filter((t) => t.status === 'Pending').length} pending)`, banding: `Banding (${appeals().filter(waiting).length} pending)`, pengumuman: 'Pengumuman', log: `Log admin (${adminLog.length})` }
+  const names = { users: `Pengguna (${users.length})`, voucher: `Kode Redeem (${vouchers.length})`, tiket: `Tiket (${tickets.filter((t) => t.status === 'Pending').length} pending)`, banding: `Banding (${appeals().filter(waiting).length} pending)`, pengumuman: 'Pengumuman', testimoni: `Testimoni (${testimonials.filter((t) => !t.approved).length} baru)`, log: `Log admin (${adminLog.length})` }
   const bar = el('div', { className: 'utabs' })
   const show = (key) => {
     tab = key
@@ -212,7 +219,7 @@ function tabbed(panels) {
 async function load() {
   toast.loading('Memuat…')
   try {
-    ;({ users, unmatched, log: adminLog = [], vouchers = [], tickets = [], announce = null } = await api())
+    ;({ users, unmatched, log: adminLog = [], vouchers = [], tickets = [], announce = null, testimonials = [] } = await api())
     if (linked) { const n = linked; linked = null; openUser(n) }
     toast.done()
     login.hidden = true
@@ -267,6 +274,7 @@ function render() {
       tiket: el('div', {}, ticketPanel()),
       banding: el('div', {}, appealPanel()),
       pengumuman: el('div', {}, announcePanel()),
+      testimoni: el('div', {}, testiPanel()),
       log: el('div', {}, logPanel()),
     }))
   renderTable()

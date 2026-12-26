@@ -180,7 +180,7 @@ export const logPayment = (name, entry) => db.push('pays:' + name, JSON.stringif
 export async function removeUser(u) {
   if (u.roblox && (await db.get('rb:' + u.roblox.id)) === u.name) await db.del('rb:' + u.roblox.id)
   if (u.discord?.id && (await db.get('dc:' + u.discord.id)) === u.name) await db.del('dc:' + u.discord.id)
-  await Promise.all(['code:' + u.code, 'vfy:' + u.name, 'dvy:' + u.name, 'rst:' + u.name, 'fail:' + u.name, 'pays:' + u.name, 'u:' + u.name].map((k) => db.del(k)))
+  await Promise.all(['code:' + u.code, 'vfy:' + u.name, 'dvy:' + u.name, 'rst:' + u.name, 'fail:' + u.name, 'pays:' + u.name, 'hist:' + u.name, 'testi:' + u.name, 'u:' + u.name].map((k) => db.del(k)))
 }
 
 // ---------- Deteksi akun alt: satu perangkat (cookie) = satu akun ----------

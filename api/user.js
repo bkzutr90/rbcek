@@ -192,6 +192,8 @@ export default async function handler(req, res) {
 
     // Hasil sudah lengkap disusun: baru kuota resmi terpakai
     await slot?.commit()
+    // Riwayat pribadi pemilik akun (maks. 30)
+    if (me) await db.push('hist:' + me.name, JSON.stringify({ name: result.name, t: Date.now() }), 30, 90 * 86400).catch(() => {})
     slot = null
     const quota = await readQuota(me, req).catch(() => null)
     res.status(200).json({ ...result, quota })

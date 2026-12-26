@@ -3,7 +3,7 @@ import { createCipheriv, randomBytes, scryptSync } from 'node:crypto'
 import { gzipSync } from 'node:zlib'
 import { db } from './_db.js'
 
-const PREFIXES = ['u:', 'code:', 'voucher:', 'vused:', 'dc:', 'ticket:', 'announce']
+const PREFIXES = ['u:', 'code:', 'voucher:', 'vused:', 'dc:', 'ticket:', 'announce', 'testi:']
 export const backupReady = () => Boolean(process.env.BACKUP_WEBHOOK_URL && process.env.BACKUP_KEY)
 
 export async function runBackup() {

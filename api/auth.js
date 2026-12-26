@@ -13,6 +13,8 @@ import { clientInfo, trackSeen } from './_stats.js'
 import { findRobloxUser, fetchBio, bioHasCode } from './_roblox.js'
 import { fetchPresence, fetchCloudUser } from './user.js'
 import { cloudReady, cloudFriends } from './_cloud.js'
+import { PLANS } from './_paket.js'
+import { allTesti, saveTesti, getTesti } from './_testi.js'
 import { alertError } from './_alert.js'
 import { dailyBackup } from './_backup.js'
 import { recordLogin, listDevices } from './_perangkat.js'
@@ -25,9 +27,9 @@ export const config = { maxDuration: 60 }
 // aksi -> batas permintaan per menit per IP
 const LIMITS = {
   register: 5, login: 10, logout: 30, me: 60, roblox: 10, 'roblox-verify': 12, stalks: 30, grant: 10,
-  password: 6, trial: 5, delete: 4, forgot: 5, reset: 8, 'discord-start': 5, 'discord-verify': 10, 'discord-unlink': 10, notify: 10, payments: 20, 'bot-profile': 30, 'bot-cek': 30, 'bot-friends': 30, 'bot-watch': 5, bulk: 3, checkin: 5, announce: 30, sessions: 20, 'sessions-revoke': 5, support: 3, tickets: 30, 'ticket-reply': 6, suspended: 20, fav: 30, cards: 30, watch: 20, redeem: 10, 
+  password: 6, trial: 5, delete: 4, forgot: 5, reset: 8, 'discord-start': 5, 'discord-verify': 10, 'discord-unlink': 10, notify: 10, payments: 20, 'bot-profile': 30, 'bot-cek': 30, 'bot-friends': 30, 'bot-watch': 5, history: 30, 'history-clear': 5, testimonials: 30, testimonial: 3, bulk: 3, checkin: 5, announce: 30, sessions: 20, 'sessions-revoke': 5, support: 3, tickets: 30, 'ticket-reply': 6, suspended: 20, fav: 30, cards: 30, watch: 20, redeem: 10, 
 }
-const GET_ACTIONS = new Set(['me', 'stalks', 'payments', 'bot-profile', 'bot-cek', 'bot-watch', 'bot-friends', 'cards', 'announce', 'sessions'])
+const GET_ACTIONS = new Set(['me', 'stalks', 'payments', 'bot-profile', 'bot-cek', 'bot-watch', 'bot-friends', 'cards', 'announce', 'sessions', 'history', 'testimonials'])
 const TRIAL_DAYS = 7
 const ROBLOX_COOLDOWN = 7 * 86400e3
 const MAX_FAILS = 8 // salah password berturut-turut sebelum akun dikunci 15 menit
@@ -72,6 +74,19 @@ export default async function handler(req, res) {
     const me = await getUser(req)
     if (action === 'fav') return await fav(req, res, me)
     if (action === 'cards') return await cards(res, me)
+    if (action === 'history') {
+      if (!me) return fail(res, 401, 'Masuk dulu.')
+      const seen = new Set()
+      const items = (await db.range('hist:' + me.name, 30)).map((v) => JSON.parse(v)).filter((h) => !seen.has(h.name) && seen.add(h.name))
+      return res.status(200).json({ items })
+    }
+    if (action === 'history-clear') {
+      if (req.method !== 'POST') return fail(res, 405, 'Metode tidak diizinkan.')
+      if (!me) return fail(res, 401, 'Masuk dulu.')
+      await db.del('hist:' + me.name)
+      return res.status(200).json({ ok: true })
+    }
+    if (action === 'testimonial') return await testimonial(req, res, me)
     if (action === 'bulk') return await bulk(req, res, me)
     if (action === 'checkin') return await checkin(req, res, me)
     if (action === 'sessions') return me ? res.status(200).json({ items: await listDevices(req, me) }) : fail(res, 401, 'Masuk dulu.')
@@ -87,6 +102,7 @@ export default async function handler(req, res) {
     if (action === 'watch') return await watch(req, res, me)
     if (action === 'redeem') return await redeem(req, res, me)
     if (action === 'announce') return res.status(200).json({ items: JSON.parse((await db.get('announce')) || 'null') })
+    if (action === 'testimonials') return res.status(200).json({ items: (await allTesti()).filter((t) => t.approved).slice(0, 6).map(({ name, text, rating }) => ({ name, text, rating })) })
     if (action === 'me') {
       // Akun yang menautkan Discord sebelum ada indeks 'dc:' ikut terdaftar saat membuka /akun
       if (me?.discord?.id) await db.set('dc:' + me.discord.id, me.name)
@@ -94,7 +110,7 @@ export default async function handler(req, res) {
       const user = me ? publicUser(me) : null
       const saweria = process.env.SAWERIA_USER
       const quota = me ? await readQuota(me, req) : null
-      return res.status(200).json({ user, quota, captcha: (process.env.TURNSTILE_SECRET_KEY && process.env.TURNSTILE_SITE_KEY) || null, price: PRICE, payUrl: saweria ? `https://saweria.co/${encodeURIComponent(saweria)}` : null, discordBot: botReady(), discordLogin: Boolean(process.env.DISCORD_CLIENT_ID && process.env.DISCORD_CLIENT_SECRET) })
+      return res.status(200).json({ user, quota, plans: PLANS, captcha: (process.env.TURNSTILE_SECRET_KEY && process.env.TURNSTILE_SITE_KEY) || null, price: PRICE, payUrl: saweria ? `https://saweria.co/${encodeURIComponent(saweria)}` : null, discordBot: botReady(), discordLogin: Boolean(process.env.DISCORD_CLIENT_ID && process.env.DISCORD_CLIENT_SECRET) })
     }
     if (!me) return fail(res, 401, 'Masuk dulu untuk melanjutkan.')
     if (action === 'roblox') return await startRoblox(req, res, me)
@@ -195,6 +211,20 @@ async function cards(res, me) {
     for (const u of users) items[u.requestedUsername.toLowerCase()] = { name: u.name, displayName: u.displayName, head: heads[u.id] || null }
   } catch (e) { console.error('kartu akun gagal', e.status ?? e.message) }
   res.status(200).json({ items })
+}
+
+// ---------- Testimoni ----------
+async function testimonial(req, res, me) {
+  if (req.method !== 'POST') return fail(res, 405, 'Metode tidak diizinkan.')
+  if (!me) return fail(res, 401, 'Masuk dulu.')
+  if (me.roblox?.verified !== true) return fail(res, 403, 'Verifikasi akun Roblox dulu untuk memberi testimoni.')
+  const body = await readBody(req)
+  const text = String(body.text || '').trim(), rating = Math.floor(Number(body.rating))
+  if (text.length < 10 || text.length > 200) return fail(res, 400, 'Testimoni 10–200 karakter.')
+  if (!(rating >= 1 && rating <= 5)) return fail(res, 400, 'Pilih nilai 1 sampai 5.')
+  if ((await getTesti(me.name))?.approved) return fail(res, 409, 'Testimonimu sudah tampil. Terima kasih!')
+  await saveTesti({ name: me.name, text, rating, approved: false, t: Date.now() })
+  res.status(200).json({ ok: true })
 }
 
 // ---------- Cek banyak username (Premium) ----------

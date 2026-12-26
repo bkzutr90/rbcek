@@ -249,8 +249,8 @@ function renderDashboard(u, head, stalkBox, help) {
     premium: el('div', {}, ...[premiumNotice(u), u.owner ? null : premiumBox(u), help].filter(Boolean)),
     atur: el('div', {}, head, u.discord && !u.roblox?.verified ? el('section', { className: 'box' }, el('h3', { textContent: 'ID Discord kamu' }), el('p', { textContent: `${u.discord.id} (tertaut ✓)` })) : null, robloxBox(u), ...(u.roblox?.verified ? [notifyBox(u)] : []), securityBox(u)),
   }
-  panes.favorit = el('div', {}, favCard(u), watchCard(u), bulkCard(u))
-  panes.bonus = el('div', {}, bonusCard(u))
+  panes.favorit = el('div', {}, favCard(u), watchCard(u), bulkCard(u), historyCard())
+  panes.bonus = el('div', {}, bonusCard(u), testiCard())
   const names = { profil: 'Profil', stalk: 'Stalk', favorit: 'Favorit', premium: 'Premium', bonus: 'Kode Redeem', atur: 'Pengaturan' }
   const buttons = []
   const show = (k) => {
@@ -565,7 +565,7 @@ function payBox() {
     try { await navigator.clipboard.writeText(u.code); toast.ok('Kode tersalin ✓') } catch { toast.error('Gagal menyalin, salin manual.') }
   })
   const pay = state.payUrl
-    ? el('a', { className: 'paybtn', href: state.payUrl, target: '_blank', rel: 'noopener', textContent: `Bayar ${rupiah(state.price)} via Saweria` })
+    ? el('a', { className: 'paybtn', href: state.payUrl, target: '_blank', rel: 'noopener', textContent: 'Bayar via Saweria' })
     : el('p', { className: 'muted', textContent: 'Pembayaran belum diaktifkan di server (SAWERIA_USER belum diatur).' })
   if (state.payUrl) pay.addEventListener('click', startPolling)
 
@@ -573,10 +573,12 @@ function payBox() {
   check.addEventListener('click', async () => { check.disabled = true; await refreshPremium(); check.disabled = false })
 
   return el('div', { className: 'paybox' },
-    el('h3', { textContent: `Premium ${rupiah(state.price)} / bulan` }),
+    el('h3', { textContent: 'Pilih paket Premium' }),
+    el('ul', {}, ...[...(state.plans || [])].reverse().map((p) => el('li', { textContent: `${p.label}: ${rupiah(p.price)} (${p.days} hari)` }))),
     el('ol', { className: 'steps' },
       el('li', {}, el('span', {}, 'Klik tombol bayar di bawah, pilih metode (QRIS, e-wallet, dll).')),
-      el('li', {}, el('span', {}, `Isi nominal minimal ${rupiah(state.price)}. Nominal kelipatannya menambah bulan.`)),
+      el('li', {}, el('span', {}, 'Isi nominal sesuai paket. Nominal lebih besar menambah durasi.')),
+      el('li', {}, el('span', {}, 'Mau menghadiahkan? Tambahkan ', el('b', { textContent: 'HADIAH username' }), ' setelah kode di kolom Pesan.')),
       el('li', {}, el('span', {}, 'Tulis kode ini di kolom ', el('b', { textContent: 'Pesan' }), ' agar akunmu dikenali:'),
         el('div', { className: 'codebox' }, el('code', { textContent: u.code }), copy))),
     el('div', { className: 'acct-row' }, pay, check),
@@ -788,14 +790,14 @@ function premiumBox(u) {
   }
   const box = el('section', { className: 'box' }, el('h3', { textContent: 'Premium' }))
   box.append(el('p', { className: u.premium ? '' : 'muted', textContent: u.permanent ? 'Aktif permanen' : u.premium ? `Aktif sampai ${dateOnly(u.premiumUntil)} · sisa ${num(Math.max(daysLeft(u), 0))} hari` : `Berakhir pada ${dateOnly(u.premiumUntil)}` }))
-  if (u.premium && !u.permanent) box.append(el('details', { id: 'renew', className: 'fold' }, el('summary', { textContent: `Perpanjang (${rupiah(state.price)} / bulan)` }), payBox()))
+  if (u.premium && !u.permanent) box.append(el('details', { id: 'renew', className: 'fold' }, el('summary', { textContent: 'Perpanjang atau hadiahkan' }), payBox()))
   const hist = el('div', {}, el('p', { className: 'muted fine', textContent: 'Memuat riwayat…' }))
   box.append(el('h3', { className: 'sub', textContent: 'Riwayat pembayaran' }), hist)
   api('/api/auth?action=payments').then(must).then((d) => {
     hist.replaceChildren(d.items.length
       ? el('div', { className: 'table-wrap' }, el('table', {},
           el('thead', {}, el('tr', {}, ...['Tanggal', 'Jumlah', 'Durasi', 'Via'].map((h) => el('th', { textContent: h })))),
-          el('tbody', {}, ...d.items.map((p) => el('tr', {}, el('td', { textContent: dateOnly(p.t) }), el('td', { textContent: p.amount ? rupiah(p.amount) : '–' }), el('td', { textContent: p.permanent ? 'Permanen' : p.revoked ? 'Dicabut' : p.days ? `+${p.days} hari` : `+${p.months} bulan` }), el('td', { textContent: p.via === 'owner' ? 'Manual (owner)' : p.via === 'trial' ? 'Trial gratis' : 'Saweria' }))))))
+          el('tbody', {}, ...d.items.map((p) => el('tr', {}, el('td', { textContent: dateOnly(p.t) }), el('td', { textContent: p.amount ? rupiah(p.amount) : '–' }), el('td', { textContent: p.permanent ? 'Permanen' : p.revoked ? 'Dicabut' : p.days ? `+${p.days} hari` : `+${p.months} bulan` }), el('td', { textContent: p.via === 'owner' ? 'Manual (owner)' : p.via === 'trial' ? 'Trial gratis' : p.via === 'hadiah' ? 'Hadiah' : 'Saweria' }))))))
       : el('p', { className: 'muted fine', textContent: 'Belum ada riwayat. Hanya pembayaran sejak fitur ini aktif yang tercatat.' }))
   }).catch((e) => hist.replaceChildren(el('p', { className: 'muted fine', textContent: netError(e) })))
   return box
@@ -922,6 +924,35 @@ function bulkCard(u) {
     })
   })
   return card('Cek banyak', form, out)
+}
+
+function historyCard() {
+  const list = el('div', {}, el('p', { className: 'muted', textContent: 'Memuat…' }))
+  const clear = el('button', { type: 'button', className: 'ghost', textContent: 'Hapus riwayat' })
+  const empty = () => list.replaceChildren(el('p', { className: 'muted', textContent: 'Belum ada riwayat.' }))
+  api('/api/auth?action=history').then(must).then(({ items }) => {
+    if (!items.length) return empty()
+    list.replaceChildren(...items.map((h) => el('p', {}, el('a', { href: '/?u=' + encodeURIComponent(h.name), textContent: '@' + h.name }),
+      el('span', { className: 'muted fine', textContent: ' • ' + new Date(h.t).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) }))))
+  }).catch((e) => list.replaceChildren(el('p', { className: 'muted', textContent: netError(e) })))
+  clear.addEventListener('click', () => run(clear, 'Menghapus…', async () => { await must(await post('history-clear')); empty() }))
+  return card('Riwayat pencarian', el('p', { className: 'muted fine', textContent: 'Hanya kamu yang bisa melihat ini.' }), list, clear)
+}
+
+function testiCard() {
+  const rating = el('select', { ariaLabel: 'Nilai' }, ...[5, 4, 3, 2, 1].map((n) => el('option', { value: n, textContent: '★'.repeat(n) })))
+  const text = el('textarea', { rows: 3, minLength: 10, maxLength: 200, required: true, placeholder: 'Ceritakan pengalamanmu (10–200 karakter)' })
+  const go = el('button', { type: 'submit', textContent: 'Kirim testimoni' })
+  const form = el('form', {}, rating, text, go)
+  form.addEventListener('submit', (e) => {
+    e.preventDefault()
+    run(go, 'Mengirim…', async () => {
+      await must(await post('testimonial', { text: text.value, rating: rating.value }))
+      text.value = ''
+      toast.ok('Terkirim. Tampil setelah disetujui owner.')
+    })
+  })
+  return card('Testimoni', el('p', { className: 'muted fine', textContent: 'Username akunmu ikut ditampilkan di halaman depan.' }), form)
 }
 
 function favCard(u) {
