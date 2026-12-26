@@ -1,12 +1,12 @@
-import { track, monthVisitors } from './_stats.js'
+import { track, totalVisits } from './_stats.js'
 import { guard } from './_guard.js'
 
 export default async function handler(req, res) {
-  // GET: angka publik pengunjung bulan ini (hanya jumlah, tanpa IP atau data lain)
+  // GET: angka publik kunjungan 30 hari (hanya jumlah, tanpa IP atau data lain)
   if (req.method === 'GET') {
     if (!(await guard(req, res, { name: 'visitors', limit: 30, token: false }))) return
     try {
-      const total = await monthVisitors()
+      const total = await totalVisits()
       res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600')
       return res.status(200).json({ total })
     } catch (e) {

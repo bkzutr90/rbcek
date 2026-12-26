@@ -189,13 +189,11 @@ export async function historyItems(kind, date) {
   return [...items].sort((a, b) => b.t - a.t) // terbaru dulu (data lama hasil salinan belum berurutan)
 }
 
-// Pengunjung unik bulan berjalan (WIB): gabungan set harian, jadi orang yang sama hanya dihitung sekali
-export async function monthVisitors() {
-  const today = dayKey()
-  const month = today.slice(0, 7)
-  const dates = Array.from({ length: Number(today.slice(8)) }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`)
-  if (!shared) return new Set(dates.flatMap((d) => [...(mem.uniq.get(d) ?? [])])).size
-  const key = 'stats:um:' + month
-  const [{ result }] = await redis([['SUNIONSTORE', key, ...dates.map((d) => 'stats:u:' + d)], ['EXPIRE', key, String(DAY_TTL)]])
-  return Number(result) || 0
+// Jumlah kunjungan 30 hari terakhir, hitungannya sama dengan "Kunjungan 30 hari" di admin
+export async function totalVisits(days = 30) {
+  const dates = Array.from({ length: days }, (_, i) => dayKey(Date.now() - i * 86400e3))
+  const counts = shared
+    ? (await redis(dates.map((d) => ['GET', 'stats:h:' + d]))).map((r) => Number(r.result) || 0)
+    : dates.map((d) => mem.hits.get(d) ?? 0)
+  return counts.reduce((a, b) => a + b, 0)
 }
