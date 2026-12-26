@@ -9,7 +9,7 @@
     const box = document.createElement('p')
     box.className = 'visitors'
     const label = document.createElement('span'), num = document.createElement('b')
-    label.textContent = 'Total Visitor 30 Hari Terakhir:'
+    label.textContent = 'Kunjungan 30 Hari Terakhir:'
     num.textContent = total.toLocaleString('id-ID')
     box.append(label, num)
     footer.before(box) // tepat di bawah banner sponsor
