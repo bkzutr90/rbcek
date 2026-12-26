@@ -263,7 +263,7 @@ function renderDashboard(u, head, stalkBox, help) {
   const link = (text, href) => el('a', { href, textContent: text })
   const side = el('aside', { className: 'side' },
     el('a', { className: 'side-brand', href: '/' }, el('img', { src: '/icon-192.png', alt: '' }), el('span', {}, el('b', { textContent: 'Roblox Checker' }), el('small', { textContent: 'by Ferrsyz' }))),
-    el('nav', {}, btn('profil'), link('Cek Akun', '/'), link('Pengumuman', '/#pengumuman'), link('FAQ', '/privasi'), link('Discord', 'https://discord.gg/NE3Pnd8Qed'), link('Support', '/support')),
+    el('nav', {}, btn('profil'), link('Cek Akun', '/'), link('Pengumuman', '/#pengumuman'), link('FAQ', '/privasi'), link('Discord', 'https://discord.gg/NE3Pnd8Qed'), link('Bantuan', '/support')),
     el('p', { className: 'side-status', textContent: 'Server online' }))
   const hero = el('div', {}, heroCard({ name: u.roblox?.name || u.name, displayName: u.roblox?.name || u.name }))
   const tabs = el('div', { className: 'tabs' }, ...Object.keys(names).map(btn))
