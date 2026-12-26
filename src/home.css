@@ -58,3 +58,19 @@
 @media (max-width: 640px) {
   .home .hero-art { -webkit-mask-image: linear-gradient(transparent, #000 18%, #000 80%, transparent); mask-image: linear-gradient(transparent, #000 18%, #000 80%, transparent); }
 }
+
+/* Carousel testimoni */
+.testi { margin: 14px 0; min-width: 0; }
+.testi h2 { font-size: 1.15rem; margin-bottom: 10px; }
+.testi-track { position: relative; display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.testi-track::-webkit-scrollbar { display: none; }
+.testi-card { display: flex; flex: 0 0 calc((100% - 24px) / 3); flex-direction: column; align-items: center; gap: 10px; min-width: 0; padding: 18px 16px; text-align: center; scroll-snap-align: start; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+.testi-card img, .testi-card i { display: grid; place-items: center; width: 64px; height: 64px; object-fit: cover; font-style: normal; font-size: 1.8rem; background: #0b1330; border: 2px solid var(--accent); border-radius: 50%; }
+.testi-who { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 10px; }
+.testi-who span { color: #fbbf24; letter-spacing: 1px; }
+.testi-card p { font-size: .9rem; color: var(--muted); overflow-wrap: anywhere; }
+.testi-dots { display: flex; justify-content: center; gap: 8px; margin-top: 12px; }
+.testi-dots button { width: 8px; height: 8px; padding: 0; background: #2b3868; border: 0; border-radius: 99px; box-shadow: none; transition: width .2s; }
+.testi-dots button.on { width: 22px; background: var(--accent); }
+@media (max-width: 760px) { .testi-card { flex-basis: calc((100% - 12px) / 2); } }
+@media (max-width: 480px) { .testi-card { flex-basis: 100%; } }

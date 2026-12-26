@@ -964,7 +964,7 @@ function testiCard() {
       toast.ok('Terkirim. Tampil setelah disetujui owner.')
     })
   })
-  return card('Testimoni', el('p', { className: 'muted fine', textContent: 'Username akunmu ikut ditampilkan di halaman depan.' }), form)
+  return card('Testimoni', el('p', { className: 'muted fine', textContent: 'Di halaman depan, username-mu disensor di bagian tengah dan foto avatar Roblox-mu ditampilkan.' }), form)
 }
 
 function favCard(u) {

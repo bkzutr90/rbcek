@@ -102,7 +102,7 @@ export default async function handler(req, res) {
     if (action === 'watch') return await watch(req, res, me)
     if (action === 'redeem') return await redeem(req, res, me)
     if (action === 'announce') return res.status(200).json({ items: JSON.parse((await db.get('announce')) || 'null') })
-    if (action === 'testimonials') return res.status(200).json({ items: (await allTesti()).filter((t) => t.approved).slice(0, 6).map(({ name, text, rating }) => ({ name, text, rating })) })
+    if (action === 'testimonials') return await testimonials(res)
     if (action === 'me') {
       // Akun yang menautkan Discord sebelum ada indeks 'dc:' ikut terdaftar saat membuka /akun
       if (me?.discord?.id) await db.set('dc:' + me.discord.id, me.name)
@@ -214,6 +214,21 @@ async function cards(res, me) {
 }
 
 // ---------- Testimoni ----------
+// Username disensor di server, jadi nama lengkap tidak pernah dikirim ke halaman depan
+const censor = (n) => {
+  const keep = n.length <= 4 ? 1 : n.length <= 7 ? 2 : 3
+  return n.slice(0, keep) + '*'.repeat(n.length - keep * 2) + n.slice(-keep)
+}
+
+async function testimonials(res) {
+  const list = (await allTesti()).filter((t) => t.approved).slice(0, 12)
+  const users = list.length ? (await db.mget(list.map((t) => 'u:' + t.name))).map((v) => JSON.parse(v || 'null')) : []
+  const ids = users.map((u) => u?.roblox?.id).filter(Boolean)
+  const img = ids.length ? await roblox(`https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds=${ids.join(',')}&size=150x150&format=Png`).catch(() => null) : null
+  const heads = Object.fromEntries((img?.data || []).map((t) => [t.targetId, t.imageUrl]))
+  res.status(200).json({ items: list.map((t, i) => ({ name: censor(t.name), text: t.text, rating: t.rating, head: heads[users[i]?.roblox?.id] || null })) })
+}
+
 async function testimonial(req, res, me) {
   if (req.method !== 'POST') return fail(res, 405, 'Metode tidak diizinkan.')
   if (!me) return fail(res, 401, 'Masuk dulu.')
