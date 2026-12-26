@@ -55,7 +55,7 @@ function filtered() {
     .sort(SORTS[view.sort][1])
 }
 
-let vouchers = [], tickets = [], adminLog = [], linked = new URLSearchParams(location.search).get('u')
+let vouchers = [], tickets = [], announce = null, adminLog = [], linked = new URLSearchParams(location.search).get('u')
 const ACTIONS = { 'voucher-edit': 'Edit kode redeem', 'voucher-delete': 'Hapus kode redeem', voucher: 'Buat kode redeem', ban: 'Blokir', unban: 'Buka blokir', 'appeal-reject': 'Tolak banding', 'appeal-reply': 'Balas banding', days: 'Tambah Premium', permanent: 'Premium permanen', revoke: 'Cabut Premium', delete: 'Hapus akun', password: 'Reset password', logout: 'Keluarkan perangkat', 'unlink-roblox': 'Lepas Roblox', 'unlink-discord': 'Lepas Discord', 'reset-trial': 'Reset trial' }
 let tab = 'users', lastCode = ''
 const sheet = (head, rows, empty) => (rows.length
@@ -111,11 +111,20 @@ const ticketAct = async (body) => {
 }
 // Kotak balas di halaman, pengganti prompt(). Draf disimpan supaya tidak hilang saat panel digambar ulang.
 const drafts = {}
+const QUICK = [
+  ['Sedang dicek', 'Halo, laporanmu sedang kami cek. Mohon ditunggu ya.'],
+  ['Minta detail', 'Bisa jelaskan lebih detail? Sertakan username yang dicek, waktu kejadian, dan pesan error yang muncul.'],
+  ['Coba muat ulang', 'Coba tekan Ctrl + F5 atau keluar lalu masuk lagi, kemudian kabari kami hasilnya.'],
+  ['Sudah selesai', 'Masalahnya sudah kami perbaiki. Silakan dicoba lagi, terima kasih sudah melapor.'],
+  ['Blokir: akun alt', 'Akunmu diblokir karena terdeteksi sebagai akun alt. Silakan pakai akun pertamamu.'],
+]
 const replyBox = (key, send) => {
   const input = el('textarea', { rows: 3, maxLength: 1000, placeholder: 'Tulis balasan…', value: drafts[key] || '', oninput: () => { drafts[key] = input.value } })
   const submit = () => { const text = input.value.trim(); if (!text) return input.focus(); delete drafts[key]; send(text) }
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) submit() })
-  return el('div', { className: 'tk-reply' }, input, el('div', {}, el('button', { type: 'button', className: 'tk-send', textContent: 'Kirim balasan', onclick: submit })))
+  const quick = el('select', { ariaLabel: 'Balasan cepat', onchange: () => { if (quick.value) { input.value = drafts[key] = quick.value; input.focus() } quick.selectedIndex = 0 } },
+    el('option', { value: '', textContent: 'Balasan cepat…' }), ...QUICK.map(([label, text]) => el('option', { value: text, textContent: label })))
+  return el('div', { className: 'tk-reply' }, quick, input, el('div', {}, el('button', { type: 'button', className: 'tk-send', textContent: 'Kirim balasan', onclick: submit })))
 }
 
 let tkFilter = 'Semua'
@@ -172,8 +181,21 @@ function appealPanel() {
   }) : [el('p', { className: 'muted', textContent: 'Belum ada banding.' })]))
 }
 
+// Satu baris = satu pengumuman, format "Judul | isi"
+function announcePanel() {
+  const input = el('textarea', { rows: 6, placeholder: 'Judul | isi pengumuman', value: drafts.announce ?? (announce || []).map((i) => `${i.title} | ${i.text}`).join('\n'), oninput: () => { drafts.announce = input.value } })
+  const save = async () => {
+    const items = input.value.split('\n').map((l) => { const [title, ...rest] = l.split('|'); return { title: title.trim(), text: rest.join('|').trim() } })
+    delete drafts.announce
+    await ticketAct({ action: 'announce-save', items })
+  }
+  return el('div', { className: 'tk' }, el('div', { className: 'tk-reply' },
+    el('p', { className: 'muted', textContent: 'Satu baris satu pengumuman: Judul | isi. Kosongkan semua untuk kembali ke teks bawaan.' }), input,
+    el('div', {}, el('button', { type: 'button', className: 'tk-send', textContent: 'Simpan pengumuman', onclick: save }))))
+}
+
 function tabbed(panels) {
-  const names = { users: `Pengguna (${users.length})`, voucher: `Kode Redeem (${vouchers.length})`, tiket: `Tiket (${tickets.filter((t) => t.status === 'Pending').length} pending)`, banding: `Banding (${appeals().filter(waiting).length} pending)`, log: `Log admin (${adminLog.length})` }
+  const names = { users: `Pengguna (${users.length})`, voucher: `Kode Redeem (${vouchers.length})`, tiket: `Tiket (${tickets.filter((t) => t.status === 'Pending').length} pending)`, banding: `Banding (${appeals().filter(waiting).length} pending)`, pengumuman: 'Pengumuman', log: `Log admin (${adminLog.length})` }
   const bar = el('div', { className: 'utabs' })
   const show = (key) => {
     tab = key
@@ -187,7 +209,7 @@ function tabbed(panels) {
 async function load() {
   toast.loading('Memuat…')
   try {
-    ;({ users, unmatched, log: adminLog = [], vouchers = [], tickets = [] } = await api())
+    ;({ users, unmatched, log: adminLog = [], vouchers = [], tickets = [], announce = null } = await api())
     if (linked) { const n = linked; linked = null; openUser(n) }
     toast.done()
     login.hidden = true
@@ -241,6 +263,7 @@ function render() {
       voucher: el('div', {}, voucherPanel()),
       tiket: el('div', {}, ticketPanel()),
       banding: el('div', {}, appealPanel()),
+      pengumuman: el('div', {}, announcePanel()),
       log: el('div', {}, logPanel()),
     }))
   renderTable()

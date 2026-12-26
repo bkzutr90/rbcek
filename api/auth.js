@@ -22,9 +22,9 @@ export const config = { maxDuration: 60 }
 // aksi -> batas permintaan per menit per IP
 const LIMITS = {
   register: 5, login: 10, logout: 30, me: 60, roblox: 10, 'roblox-verify': 12, stalks: 30, grant: 10,
-  password: 6, trial: 5, delete: 4, forgot: 5, reset: 8, 'discord-start': 5, 'discord-verify': 10, 'discord-unlink': 10, notify: 10, payments: 20, 'bot-profile': 30, 'bot-cek': 30, 'bot-friends': 30, 'bot-watch': 5, support: 3, tickets: 30, 'ticket-reply': 6, suspended: 20, fav: 30, cards: 30, watch: 20, redeem: 10, 
+  password: 6, trial: 5, delete: 4, forgot: 5, reset: 8, 'discord-start': 5, 'discord-verify': 10, 'discord-unlink': 10, notify: 10, payments: 20, 'bot-profile': 30, 'bot-cek': 30, 'bot-friends': 30, 'bot-watch': 5, announce: 30, support: 3, tickets: 30, 'ticket-reply': 6, suspended: 20, fav: 30, cards: 30, watch: 20, redeem: 10, 
 }
-const GET_ACTIONS = new Set(['me', 'stalks', 'payments', 'bot-profile', 'bot-cek', 'bot-watch', 'bot-friends', 'cards'])
+const GET_ACTIONS = new Set(['me', 'stalks', 'payments', 'bot-profile', 'bot-cek', 'bot-watch', 'bot-friends', 'cards', 'announce'])
 const TRIAL_DAYS = 7
 const ROBLOX_COOLDOWN = 7 * 86400e3
 const MAX_FAILS = 8 // salah password berturut-turut sebelum akun dikunci 15 menit
@@ -71,6 +71,7 @@ export default async function handler(req, res) {
     if (action === 'cards') return await cards(res, me)
     if (action === 'watch') return await watch(req, res, me)
     if (action === 'redeem') return await redeem(req, res, me)
+    if (action === 'announce') return res.status(200).json({ items: JSON.parse((await db.get('announce')) || 'null') })
     if (action === 'me') {
       // Akun yang menautkan Discord sebelum ada indeks 'dc:' ikut terdaftar saat membuka /akun
       if (me?.discord?.id) await db.set('dc:' + me.discord.id, me.name)
@@ -78,7 +79,7 @@ export default async function handler(req, res) {
       const user = me ? publicUser(me) : null
       const saweria = process.env.SAWERIA_USER
       const quota = me ? await readQuota(me, req) : null
-      return res.status(200).json({ user, quota, price: PRICE, payUrl: saweria ? `https://saweria.co/${encodeURIComponent(saweria)}` : null, discordBot: botReady(), discordLogin: Boolean(process.env.DISCORD_CLIENT_ID && process.env.DISCORD_CLIENT_SECRET) })
+      return res.status(200).json({ user, quota, captcha: (process.env.TURNSTILE_SECRET_KEY && process.env.TURNSTILE_SITE_KEY) || null, price: PRICE, payUrl: saweria ? `https://saweria.co/${encodeURIComponent(saweria)}` : null, discordBot: botReady(), discordLogin: Boolean(process.env.DISCORD_CLIENT_ID && process.env.DISCORD_CLIENT_SECRET) })
     }
     if (!me) return fail(res, 401, 'Masuk dulu untuk melanjutkan.')
     if (action === 'roblox') return await startRoblox(req, res, me)
@@ -120,6 +121,7 @@ async function register(req, res) {
     return fail(res, 403, 'Username ini dicadangkan untuk owner. Isi kunci owner untuk mendaftar.', { needOwnerKey: true })
   }
 
+  if (!(await captchaOk(req, body.captcha))) return fail(res, 400, 'Selesaikan captcha dulu, lalu coba lagi.')
   const junk = name !== OWNER_USERNAME && junkName(name)
   if (junk) return fail(res, 400, junk)
   const ipKey = 'signup:' + createHash('sha256').update(clientInfo(req).ip).digest('hex').slice(0, 16)
@@ -271,6 +273,20 @@ async function suspended(req, res) {
 }
 
 // Peringatan ke webhook yang sama saat akun alt terdeteksi dan diblokir
+// Cloudflare Turnstile. Tidak aktif selama kedua env belum diisi.
+async function captchaOk(req, response) {
+  const secret = process.env.TURNSTILE_SECRET_KEY
+  if (!secret || !process.env.TURNSTILE_SITE_KEY) return true
+  if (!response) return false
+  try {
+    const r = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body: new URLSearchParams({ secret, response: String(response), remoteip: clientInfo(req).ip }), signal: AbortSignal.timeout(6000) })
+    return (await r.json()).success === true
+  } catch (e) {
+    console.error('captcha gagal', e.message)
+    return false
+  }
+}
+
 // Peringatan saja (tanpa blokir): akun baru dari IP dan browser yang sama dalam 7 hari terakhir
 export async function warnSimilar(req, name) {
   try {

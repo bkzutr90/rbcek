@@ -132,11 +132,24 @@ function renderGuest(mode) {
   const extra = isLogin
     ? [el('div', { className: 'acct-row' }, remember, el('button', { type: 'button', className: 'linkbtn', textContent: 'Lupa Password?', onclick: () => renderForgot() }))]
     : [ownerKey, ageRow, el('p', { className: 'muted fine', textContent: 'Username 3–20 karakter (huruf kecil, angka, garis bawah), password minimal 6 karakter.' })]
-  const form = el('form', {}, el('div', { className: 'field' }, user), el('div', { className: 'field' }, pass, eye), ...extra, btn)
+  // Captcha hanya saat daftar, dan hanya bila diaktifkan di server
+  let captcha = '', widget
+  const box = !isLogin && state.captcha ? el('div') : null
+  if (box) {
+    const render = () => { widget = window.turnstile.render(box, { sitekey: state.captcha, theme: 'dark', callback: (t) => { captcha = t }, 'expired-callback': () => { captcha = '' } }) }
+    if (window.turnstile) queueMicrotask(render)
+    else document.head.append(el('script', { src: 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit', onload: render }))
+  }
+  const form = el('form', {}, el('div', { className: 'field' }, user), el('div', { className: 'field' }, pass, eye), ...extra, ...(box ? [box] : []), btn)
   form.addEventListener('submit', (e) => {
     e.preventDefault()
     run(btn, isLogin ? 'Masuk…' : 'Membuat akun…', async () => {
-      await must(await post(mode, { username: user.value, password: pass.value, remember: !isLogin || remember.input.checked, age16: !isLogin && age.checked, ownerKey: ownerKey.value }))
+      try {
+        await must(await post(mode, { username: user.value, password: pass.value, remember: !isLogin || remember.input.checked, age16: !isLogin && age.checked, ownerKey: ownerKey.value, captcha }))
+      } catch (err) {
+        if (widget !== undefined) { captcha = ''; window.turnstile.reset(widget) } // token hanya sekali pakai
+        throw err
+      }
       await load()
     })
   })

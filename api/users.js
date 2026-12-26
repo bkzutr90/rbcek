@@ -1,3 +1,4 @@
+import { sendWebhook } from './_discord.js'
 // Kelola pengguna terdaftar (halaman /admin/user_info). Semua permintaan wajib header x-owner-key.
 import { randomBytes, timingSafeEqual } from 'node:crypto'
 import { guard } from './_guard.js'
@@ -63,7 +64,7 @@ export default async function handler(req, res) {
       return res.status(200).json({ user: view(u), payments: await list('pays:' + u.name), checks })
     }
     const rows = await db.mget(await db.keys('u:'))
-    res.status(200).json({ users: rows.map(parse).filter(Boolean).map(view), unmatched: await list('pay:unmatched'), log: await list('adminlog'), vouchers: await vouchers(), tickets: (await allTickets()).map((t) => ({ ...t, category: CATEGORIES[t.category] || t.category })) })
+    res.status(200).json({ users: rows.map(parse).filter(Boolean).map(view), unmatched: await list('pay:unmatched'), log: await list('adminlog'), vouchers: await vouchers(), announce: JSON.parse((await db.get('announce')) || 'null'), tickets: (await allTickets()).map((t) => ({ ...t, category: CATEGORIES[t.category] || t.category })) })
   } catch (e) {
     console.error('users gagal', e.message)
     fail(res, 500, 'Terjadi kesalahan di server. Coba lagi.')
@@ -104,6 +105,13 @@ async function act(req, res) {
     await db.push('adminlog', JSON.stringify({ t: Date.now(), action: body.action, target: code, note }), 50, 365 * 86400).catch(() => {})
     return res.status(200).json({ ok: true })
   }
+  if (body.action === 'announce-save') {
+    const items = (Array.isArray(body.items) ? body.items : []).slice(0, 8)
+      .map((i) => ({ title: String(i.title || '').trim().slice(0, 80), text: String(i.text || '').trim().slice(0, 300) })).filter((i) => i.title)
+    if (items.length) await db.set('announce', JSON.stringify(items))
+    else await db.del('announce') // kosong = kembali ke teks bawaan
+    return res.status(200).json({ ok: true })
+  }
   if (body.action === 'voucher') {
     const max = Math.floor(Number(body.max))
     if (!(max >= 1 && max <= 10000)) return fail(res, 400, 'Kuota harus 1–10000.')
@@ -116,7 +124,13 @@ async function act(req, res) {
     if (await db.get('vused:' + code)) return fail(res, 409, 'Kode ini sudah pernah dipakai. Pilih nama lain.')
     if (!(await db.set('voucher:' + code, JSON.stringify({ code, days, max, exp: Date.now() + valid * 86400e3 }), { ex: valid * 86400, nx: true }))) return fail(res, 409, 'Kode ini masih ada. Pilih nama lain.')
     await db.push('adminlog', JSON.stringify({ t: Date.now(), action: 'voucher', target: code, note: `${days} hari, kuota ${max}` }), 50, 365 * 86400).catch(() => {})
-    return res.status(200).json({ ok: true, code })
+    // Umumkan ke Discord bila webhook kode redeem diisi
+    let announced = false
+    if (process.env.REDEEM_WEBHOOK_URL) {
+      announced = await sendWebhook(process.env.REDEEM_WEBHOOK_URL, { embeds: [{ title: '🎁 Kode redeem Premium', color: 0xf1c40f, description: `\`${code}\`\nPremium **${days} hari** untuk ${max} orang pertama. Berlaku ${valid} hari.\nTukarkan di https://${req.headers.host}/akun` }] })
+        .then(() => true, (e) => { console.error('webhook redeem gagal', e.message); return false })
+    }
+    return res.status(200).json({ ok: true, code, announced })
   }
   const name = String(body.username || '')
   const u = USER_RE.test(name) ? parse(await db.get('u:' + name)) : null
