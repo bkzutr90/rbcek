@@ -225,7 +225,7 @@ function render(u) {
       el('h3', { textContent: 'Bio' }),
       el('p', { className: 'bio', textContent: u.description || 'Bio kosong atau tidak tersedia.' }),
       el('h3', { textContent: 'Nama pengguna sebelumnya' }),
-      el('p', { className: 'bio', textContent: u.history == null ? 'Tidak dapat dimuat.' : u.history.join(', ') || 'Tidak ada.' }),
+      el('p', { className: 'bio', textContent: u.history == null ? (u.banned ? 'Tidak tersedia (akun dibanned).' : 'Tidak dapat dimuat.') : u.history.join(', ') || 'Tidak ada.' }),
       el('a', { href: `https://www.roblox.com/users/${u.id}/profile`, target: '_blank', rel: 'noopener', textContent: 'Buka di Roblox' }),
       shareActions(u)),
     tabs.node,

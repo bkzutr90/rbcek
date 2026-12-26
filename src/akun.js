@@ -412,7 +412,7 @@ async function loadProfile(u, hero, panes) {
     const created = new Date(d.created)
     const stat = (label, value, cls) => el('div', { className: 'box stat ' + cls }, el('strong', { textContent: num(value) }), el('span', { textContent: label }))
     const rows = [['Username', d.name], ['User ID', String(d.id)], ['Akun dibuat', longDate(created)], ['Lokasi', d.locale && localeName(d.locale)], ['Tipe avatar', d.avatarType], ['Grup utama', d.primary], ['Terverifikasi di situs', u.roblox.verified ? 'Ya' : 'Belum'],
-      ['Nama sebelumnya', d.history == null ? 'Tidak dapat dimuat.' : d.history.join(', ') || 'Tidak ada'],
+      ['Nama sebelumnya', d.history == null ? (d.banned ? 'Tidak tersedia (akun dibanned).' : 'Tidak dapat dimuat.') : d.history.join(', ') || 'Tidak ada'],
       ['Status', presenceText(d)]]
     hero.replaceChildren(heroCard(d))
     panes.profil.replaceChildren(
