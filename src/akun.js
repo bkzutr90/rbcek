@@ -1,3 +1,4 @@
+import './akun-extra.css'
 import { toast } from './toast.js'
 // Video tutorial ID Discord: Vite menyalinnya ke hasil build, jadi diputar dari website sendiri
 import tutorHp from './tutor_hp.mp4'
@@ -573,16 +574,15 @@ function payBox() {
   check.addEventListener('click', async () => { check.disabled = true; await refreshPremium(); check.disabled = false })
 
   return el('div', { className: 'paybox' },
-    el('h3', { textContent: 'Pilih paket Premium' }),
-    el('ul', {}, ...[...(state.plans || [])].reverse().map((p) => el('li', { textContent: `${p.label}: ${rupiah(p.price)} (${p.days} hari)` }))),
+    el('div', { className: 'plans' }, ...[...(state.plans || [])].reverse().map((p) => el('div', { className: 'plan' },
+      el('span', { textContent: p.label }), el('strong', { textContent: rupiah(p.price) }), el('small', { textContent: `${p.days} hari` })))),
     el('ol', { className: 'steps' },
-      el('li', {}, el('span', {}, 'Klik tombol bayar di bawah, pilih metode (QRIS, e-wallet, dll).')),
-      el('li', {}, el('span', {}, 'Isi nominal sesuai paket. Nominal lebih besar menambah durasi.')),
-      el('li', {}, el('span', {}, 'Mau menghadiahkan? Tambahkan ', el('b', { textContent: 'HADIAH username' }), ' setelah kode di kolom Pesan.')),
-      el('li', {}, el('span', {}, 'Tulis kode ini di kolom ', el('b', { textContent: 'Pesan' }), ' agar akunmu dikenali:'),
-        el('div', { className: 'codebox' }, el('code', { textContent: u.code }), copy))),
-    el('div', { className: 'acct-row' }, pay, check),
-    el('p', { className: 'muted fine' }, 'Premium aktif otomatis beberapa detik setelah pembayaran berhasil. Lupa menulis kode atau Premium belum aktif? ', ownerLink(), ' dengan bukti bayar.'))
+      el('li', {}, el('span', {}, 'Tulis kode ini di kolom ', el('b', { textContent: 'Pesan' }), ' Saweria:'),
+        el('div', { className: 'codebox' }, el('code', { textContent: u.code }), copy)),
+      el('li', {}, el('span', {}, 'Bayar sesuai harga paket (QRIS, e-wallet, dll).'))),
+    el('p', { className: 'gift' }, '🎁 Untuk hadiah, tulis ', el('b', { textContent: `${u.code} HADIAH username` }), ' di kolom Pesan.'),
+    el('div', { className: 'payact' }, pay, check),
+    el('p', { className: 'muted fine' }, 'Premium aktif otomatis setelah pembayaran berhasil. Belum aktif? ', ownerLink(), ' dengan bukti bayar.'))
 }
 
 async function refreshPremium() {
@@ -915,7 +915,7 @@ function bulkCard(u) {
   const input = el('textarea', { rows: 5, placeholder: 'Satu username per baris (maks. 20)', ariaLabel: 'Daftar username' })
   const go = el('button', { type: 'submit', textContent: 'Cek semua' })
   const out = el('div')
-  const form = el('form', {}, input, go)
+  const form = el('form', { className: 'plain' }, input, go)
   form.addEventListener('submit', (e) => {
     e.preventDefault()
     run(go, 'Mengecek…', async () => {
@@ -947,14 +947,19 @@ function historyCard() {
 }
 
 function testiCard() {
-  const rating = el('select', { ariaLabel: 'Nilai' }, ...[5, 4, 3, 2, 1].map((n) => el('option', { value: n, textContent: '★'.repeat(n) })))
-  const text = el('textarea', { rows: 3, minLength: 10, maxLength: 200, required: true, placeholder: 'Ceritakan pengalamanmu (10–200 karakter)' })
+  // Bintang dipilih dengan klik; nilai awal 5
+  let value = 5
+  const stars = el('div', { className: 'stars', role: 'group', ariaLabel: 'Nilai' })
+  const paint = () => [...stars.children].forEach((b, i) => { b.classList.toggle('on', i < value); b.ariaPressed = String(i + 1 === value) })
+  for (let n = 1; n <= 5; n++) stars.append(el('button', { type: 'button', textContent: '★', ariaLabel: `${n} bintang`, onclick: () => { value = n; paint() } }))
+  paint()
+  const text = el('textarea', { rows: 3, minLength: 10, maxLength: 200, required: true, placeholder: 'Ceritakan pengalamanmu (10–200 karakter)', ariaLabel: 'Testimoni' })
   const go = el('button', { type: 'submit', textContent: 'Kirim testimoni' })
-  const form = el('form', {}, rating, text, go)
+  const form = el('form', { className: 'plain' }, stars, text, go)
   form.addEventListener('submit', (e) => {
     e.preventDefault()
     run(go, 'Mengirim…', async () => {
-      await must(await post('testimonial', { text: text.value, rating: rating.value }))
+      await must(await post('testimonial', { text: text.value, rating: value }))
       text.value = ''
       toast.ok('Terkirim. Tampil setelah disetujui owner.')
     })

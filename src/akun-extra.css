@@ -1,0 +1,28 @@
+/* Paket Premium */
+.paybox .plans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 14px 0; }
+.paybox .plan { display: flex; flex-direction: column; align-items: center; padding: 14px 6px; text-align: center; border: 1px solid var(--line); border-radius: 12px; }
+.paybox .plan span, .paybox .plan small { color: var(--muted); font-size: .8rem; }
+.paybox .plan strong { font-size: 1.15rem; }
+.paybox .gift { margin: 10px 0; padding: 10px 12px; font-size: .85rem; border: 1px dashed var(--line); border-radius: 10px; overflow-wrap: anywhere; }
+.paybox .payact { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0 8px; }
+.paybox .payact > * { flex: 1 1 180px; width: auto; margin: 0; text-align: center; }
+
+/* Form cek banyak dan testimoni: menyatu dengan kartunya, bukan kotak di dalam kotak */
+.box form.plain { display: flex; flex-direction: column; align-items: stretch; gap: 10px; max-width: none; margin: 12px 0 0; padding: 0; background: none; border: 0; box-shadow: none; }
+.box form.plain textarea { width: 100%; padding: 12px 14px; font: inherit; font-size: .92rem; color: var(--ink); background: #0a1230; border: 1px solid var(--line); border-radius: 10px; resize: vertical; }
+.box form.plain textarea:focus-visible { outline: 2px solid var(--accent); }
+.box form.plain > button { align-self: flex-start; width: auto; padding: 11px 24px; box-shadow: none; }
+.box form.plain .stars { display: flex; gap: 2px; }
+.box form.plain .stars button { width: auto; flex: none; padding: 0 3px; font-size: 1.7rem; line-height: 1.2; color: #44507a; background: none; border: 0; box-shadow: none; }
+.box form.plain .stars button.on { color: #fbbf24; }
+
+/* Menu Keamanan: baris rapi dengan panah di kanan */
+.box .fold:not(.renew) { margin-top: 8px; border: 1px solid var(--line); border-radius: 12px; }
+.box .fold:not(.renew) > summary { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 13px 16px; list-style: none; }
+.box .fold:not(.renew) > summary::-webkit-details-marker { display: none; }
+.box .fold:not(.renew) > summary::after { content: '›'; font-size: 1.3rem; line-height: 1; color: var(--muted); transition: rotate .15s; }
+.box .fold:not(.renew)[open] > summary::after { rotate: 90deg; }
+.box .fold:not(.renew) > :not(summary) { margin: 0; padding: 4px 16px 14px; }
+.box .fold:not(.renew) > form { display: flex; flex-direction: column; gap: 10px; max-width: none; background: none; border: 0; box-shadow: none; }
+.box .fold:not(.renew) > button { margin: 0 16px 14px; padding: 9px 16px; width: auto; }
+@media (max-width: 420px) { .paybox .plans { grid-template-columns: minmax(0, 1fr); } }
