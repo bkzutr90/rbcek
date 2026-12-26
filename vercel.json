@@ -1,1 +1,9 @@
-{ "cleanUrls": true }
+{
+  "cleanUrls": true,
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [{ "key": "Accept-CH", "value": "Sec-CH-UA-Model, Sec-CH-UA-Platform-Version" }]
+    }
+  ]
+}
