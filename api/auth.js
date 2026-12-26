@@ -27,9 +27,9 @@ export const config = { maxDuration: 60 }
 // aksi -> batas permintaan per menit per IP
 const LIMITS = {
   register: 5, login: 10, logout: 30, me: 60, roblox: 10, 'roblox-verify': 12, stalks: 30, grant: 10,
-  password: 6, trial: 5, delete: 4, forgot: 5, reset: 8, 'discord-start': 5, 'discord-verify': 10, 'discord-unlink': 10, notify: 10, payments: 20, 'bot-profile': 30, 'bot-cek': 30, 'bot-friends': 30, 'bot-watch': 5, history: 30, 'history-clear': 5, testimonials: 30, testimonial: 3, bulk: 3, checkin: 5, announce: 30, sessions: 20, 'sessions-revoke': 5, support: 3, tickets: 30, 'ticket-reply': 6, suspended: 20, fav: 30, cards: 30, watch: 20, redeem: 10, 
+  password: 6, trial: 5, delete: 4, forgot: 5, reset: 8, 'discord-start': 5, 'discord-verify': 10, 'discord-unlink': 10, notify: 10, payments: 20, 'bot-profile': 30, 'bot-cek': 30, 'bot-friends': 30, 'bot-watch': 5, history: 30, 'history-clear': 5, testimonials: 30, testimonial: 3, 'my-testimonial': 30, bulk: 3, checkin: 5, announce: 30, sessions: 20, 'sessions-revoke': 5, support: 3, tickets: 30, 'ticket-reply': 6, suspended: 20, fav: 30, cards: 30, watch: 20, redeem: 10, 
 }
-const GET_ACTIONS = new Set(['me', 'stalks', 'payments', 'bot-profile', 'bot-cek', 'bot-watch', 'bot-friends', 'cards', 'announce', 'sessions', 'history', 'testimonials'])
+const GET_ACTIONS = new Set(['me', 'stalks', 'payments', 'bot-profile', 'bot-cek', 'bot-watch', 'bot-friends', 'cards', 'announce', 'sessions', 'history', 'testimonials', 'my-testimonial'])
 const TRIAL_DAYS = 7
 const ROBLOX_COOLDOWN = 7 * 86400e3
 const MAX_FAILS = 8 // salah password berturut-turut sebelum akun dikunci 15 menit
@@ -103,6 +103,10 @@ export default async function handler(req, res) {
     if (action === 'redeem') return await redeem(req, res, me)
     if (action === 'announce') return res.status(200).json({ items: JSON.parse((await db.get('announce')) || 'null') })
     if (action === 'testimonials') return await testimonials(res)
+    if (action === 'my-testimonial') {
+      if (!me) return fail(res, 401, 'Masuk dulu.')
+      return res.status(200).json({ item: (await getTesti(me.name)) || null })
+    }
     if (action === 'me') {
       // Akun yang menautkan Discord sebelum ada indeks 'dc:' ikut terdaftar saat membuka /akun
       if (me?.discord?.id) await db.set('dc:' + me.discord.id, me.name)
@@ -237,7 +241,7 @@ async function testimonial(req, res, me) {
   const text = String(body.text || '').trim(), rating = Math.floor(Number(body.rating))
   if (text.length < 10 || text.length > 200) return fail(res, 400, 'Ulasan 10–200 karakter.')
   if (!(rating >= 1 && rating <= 5)) return fail(res, 400, 'Pilih nilai 1 sampai 5.')
-  if ((await getTesti(me.name))?.approved) return fail(res, 409, 'Ulasanmu sudah tampil. Terima kasih!')
+  if (await getTesti(me.name)) return fail(res, 409, 'Kamu sudah memberikan ulasan. Terima kasih!')
   await saveTesti({ name: me.name, text, rating, approved: false, t: Date.now() })
   res.status(200).json({ ok: true })
 }
