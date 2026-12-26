@@ -1,4 +1,4 @@
-import './toast.css'
+import './glass.css'
 
 // Satu pintu untuk semua notifikasi. Pesan "aksi" saling menggantikan (Memuat… -> hasil).
 const box = document.createElement('div')
