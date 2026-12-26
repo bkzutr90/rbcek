@@ -96,8 +96,3 @@
 .visitors { display: grid; justify-items: center; gap: 2px; margin: 0 0 14px; text-align: center; }
 .visitors span { color: var(--muted); font-size: .82rem; }
 .visitors b { font-size: 1.8rem; line-height: 1.2; color: var(--ink); text-shadow: 0 0 14px #4d8dff88; }
-
-/* Ajakan testimoni berhadiah */
-.testi-cta { display: grid; gap: 4px; margin: 0 0 14px; padding: 16px 18px; text-align: center; text-decoration: none; color: var(--ink); border-radius: 20px; border: 1px solid #fbbf2466; background: linear-gradient(135deg, #fbbf2422, var(--panel) 60%); transition: transform .2s; }
-.testi-cta:hover { transform: translateY(-2px); }
-.testi-cta span { color: var(--muted); font-size: .86rem; }
