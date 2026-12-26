@@ -987,11 +987,22 @@ function testiCard() {
     e.preventDefault()
     run(go, 'Mengirim…', async () => {
       await must(await post('testimonial', { text: text.value, rating: value }))
-      text.value = ''
+      showMine({ text: text.value.trim(), rating: value, approved: false, t: Date.now() })
       toast.ok('Terkirim! Premium 3 hari masuk setelah disetujui owner.')
     })
   })
-  return card('🎁 Gratis 3 hari Premium', el('p', { textContent: 'Ceritakan pengalamanmu dengan jelas dan jujur. Begitu disetujui, 3 hari Premium langsung masuk ke akunmu.' }), el('p', { className: 'muted fine', textContent: 'Wajib disetujui dulu. Hadiah 1x per akun Roblox.' }), el('p', { className: 'muted fine', textContent: 'Di halaman depan, username-mu disensor di bagian tengah dan foto avatar Roblox-mu ditampilkan.' }), form)
+  const box = card('🎁 Gratis 3 hari Premium', el('p', { textContent: 'Ceritakan pengalamanmu dengan jelas dan jujur. Begitu disetujui, 3 hari Premium langsung masuk ke akunmu.' }), el('p', { className: 'muted fine', textContent: 'Wajib disetujui dulu. Hadiah 1x per akun Roblox.' }), el('p', { className: 'muted fine', textContent: 'Di halaman depan, username-mu disensor di bagian tengah dan foto avatar Roblox-mu ditampilkan.' }), form)
+  // Sudah pernah mengulas: form diganti jejak ulasannya
+  const showMine = (t) => box.replaceChildren(
+    el('h3', { textContent: 'Kamu sudah memberikan ulasan' }),
+    el('p', { className: 'my-stars', textContent: '★'.repeat(t.rating) + '☆'.repeat(5 - t.rating), ariaLabel: `${t.rating} dari 5 bintang`, role: 'img' }),
+    el('p', { className: 'my-review', textContent: t.text }),
+    el('p', { className: 'muted fine', textContent: new Date(t.t).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) + ' • ' +
+      (!t.approved ? 'Menunggu persetujuan owner' : t.bonus ? 'Disetujui, 3 hari Premium sudah masuk' : 'Disetujui') }))
+  form.hidden = true // jangan sempat tampil sebelum status ulasan diketahui
+  api('/api/auth?action=my-testimonial').then(must).then(({ item }) => { if (item) showMine(item); else form.hidden = false })
+    .catch(() => { form.hidden = false }) // gagal memuat: server tetap menolak ulasan ganda
+  return box
 }
 
 function favCard(u) {

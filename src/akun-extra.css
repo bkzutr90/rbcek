@@ -30,3 +30,8 @@
 .paybox .plan.best { border: 2px solid #4d8dff; box-shadow: 0 0 18px #2450e855; }
 .paybox .plan em { font-style: normal; font-weight: 800; font-size: .72rem; margin-bottom: 6px; }
 .paybox .plan small.deal { margin-top: 6px; color: #3ecf8e; font-weight: 700; }
+
+/* Jejak ulasan sendiri */
+.my-stars { margin: 0; color: #fbbf24; font-size: 1.4rem; letter-spacing: 2px; }
+.my-review { margin: 8px 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; overflow-wrap: anywhere; }
+.box form.plain[hidden] { display: none; }
