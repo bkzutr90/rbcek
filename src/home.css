@@ -60,19 +60,17 @@
 }
 
 /* Carousel testimoni: liquid glass, kartu tengah menonjol */
-.testi { position: relative; isolation: isolate; margin: 14px 0; min-width: 0; }
-/* Cahaya warna di belakang supaya efek kaca terlihat di latar gelap */
-.testi::before { content: ""; position: absolute; inset: -20px 0 0; z-index: -1; pointer-events: none; background: radial-gradient(closest-side at 22% 45%, #4d8dff66, #0000), radial-gradient(closest-side at 55% 65%, #8b5cf655, #0000), radial-gradient(closest-side at 80% 40%, #22d3ee44, #0000); }
+.testi { margin: 14px 0; min-width: 0; }
 .testi-view { container-type: inline-size; overflow: hidden; padding: 10px 0 26px; touch-action: pan-y; cursor: grab; user-select: none; }
 .testi-track { display: flex; gap: 12px; align-items: flex-start; }
 .testi-card { position: relative; flex: 0 0 calc((100cqw - 24px) / 3); box-sizing: border-box; min-width: 0; overflow: hidden; border-radius: 26px; border: 1px solid #ffffff26;
-  background: linear-gradient(145deg, #ffffff24, #ffffff08 45%, #ffffff14);
+  background: linear-gradient(145deg, #ffffff1c, #1a275680 45%, #ffffff0d);
   -webkit-backdrop-filter: blur(16px) saturate(180%); backdrop-filter: blur(16px) saturate(180%);
   box-shadow: inset 1px 1px 1px #ffffff55, inset -1px -1px 1px #ffffff26, inset 0 0 18px #ffffff14, 0 6px 16px #0006;
   transition: background .4s, box-shadow .4s, transform .4s, border-color .4s; }
 /* Kilau melengkung di bagian atas kaca */
 .testi-card::before { content: ""; position: absolute; inset: 0 0 55%; pointer-events: none; background: linear-gradient(180deg, #ffffff24, #ffffff05); border-radius: 26px 26px 50% 50% / 26px 26px 24px 24px; }
-.testi-card.mid { border-color: #9cc0ff66; background: linear-gradient(145deg, #7ba6ff45, #ffffff0d 45%, #8b5cf630);
+.testi-card.mid { border-color: #9cc0ff66; background: linear-gradient(145deg, #4d8dff38, #1a275699 45%, #4d8dff1f);
   box-shadow: inset 1px 1px 1px #ffffff99, inset -1px -1px 1px #ffffff55, inset 0 0 24px #9cc0ff33, 0 12px 28px #0009; transform: translateY(-8px); }
 .testi-card header { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 20px 12px 14px; border-bottom: 1px solid #ffffff1f; }
 .testi-card img, .testi-card i { display: grid; place-items: center; width: 56px; height: 56px; object-fit: cover; font-style: normal; font-size: 1.6rem; background: #ffffff1a; border: 2px solid #ffffff80; border-radius: 50%; box-shadow: 0 4px 14px #4d8dff66; }
