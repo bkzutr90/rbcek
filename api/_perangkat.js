@@ -10,7 +10,18 @@ const sha = (s) => createHash('sha256').update(s).digest('hex')
 const parse = (v) => { try { return JSON.parse(v) || [] } catch { return [] } }
 export const currentSid = (req) => /(?:^|;\s*)rbsid=([\w-]{20,100})/.exec(req.headers.cookie || '')?.[1]
 
-const deviceName = (req) => parseDevice(String(req.headers['user-agent'] || ''))
+// Client Hints berbentuk teks berkutip, mis. "SM-A546E". Diminta lewat header Accept-CH di vercel.json.
+const hint = (req, k) => String(req.headers[k] || '').replace(/["\\]/g, '').trim().slice(0, 40)
+
+function deviceName(req) {
+  const ua = String(req.headers['user-agent'] || '')
+  let name = parseDevice(ua)
+  // Versi OS: Windows 11 melapor platform-version 13 ke atas
+  const ver = parseInt(hint(req, 'sec-ch-ua-platform-version'), 10)
+  if (ver > 0) name = name.replace('Android', `Android ${ver}`).replace('Windows', `Windows ${ver >= 13 ? 11 : 10}`)
+  const model = hint(req, 'sec-ch-ua-model') || (/iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : '')
+  return model ? `${model} · ${name}` : name
+}
 
 function describe(req, h) {
   const c = clientInfo(req)
@@ -43,8 +54,10 @@ export async function listDevices(req, user) {
     const [name, ver] = String((await db.get('s:' + d.h)) || '').split('|')
     if (name === user.name && (Number(ver) || 0) === (user.sv || 0)) alive.push(d)
   }
-  // Catatan lama tersimpan tanpa nama perangkat: yang sedang dipakai bisa diisi ulang sekarang
-  for (const d of alive) if (d.h === mine && d.device === 'Tidak diketahui') d.device = deviceName(req)
+  // Perbarui nama perangkat yang sedang dipakai (catatan lama belum punya model/versi)
+  for (const d of alive) {
+    if (d.h === mine && (d.device === 'Tidak diketahui' || hint(req, 'sec-ch-ua-platform-version'))) d.device = deviceName(req)
+  }
   await save(user.name, alive)
   return alive.map(({ h, ...d }) => ({ ...d, current: h === mine }))
 }
