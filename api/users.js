@@ -111,7 +111,7 @@ async function act(req, res) {
   }
   if (body.action === 'testi-approve' || body.action === 'testi-delete') {
     const t = await getTesti(String(body.name || ''))
-    if (!t) return fail(res, 404, 'Testimoni tidak ditemukan.')
+    if (!t) return fail(res, 404, 'Ulasan tidak ditemukan.')
     if (body.action === 'testi-delete') await db.del('testi:' + t.name)
     else {
       // Hadiah 3 hari Premium saat disetujui, sekali saja per akun Roblox (hapus lalu kirim ulang tidak dapat lagi)

@@ -232,12 +232,12 @@ async function testimonials(res) {
 async function testimonial(req, res, me) {
   if (req.method !== 'POST') return fail(res, 405, 'Metode tidak diizinkan.')
   if (!me) return fail(res, 401, 'Masuk dulu.')
-  if (me.roblox?.verified !== true) return fail(res, 403, 'Verifikasi akun Roblox dulu untuk memberi testimoni.')
+  if (me.roblox?.verified !== true) return fail(res, 403, 'Verifikasi akun Roblox dulu untuk memberi ulasan.')
   const body = await readBody(req)
   const text = String(body.text || '').trim(), rating = Math.floor(Number(body.rating))
-  if (text.length < 10 || text.length > 200) return fail(res, 400, 'Testimoni 10–200 karakter.')
+  if (text.length < 10 || text.length > 200) return fail(res, 400, 'Ulasan 10–200 karakter.')
   if (!(rating >= 1 && rating <= 5)) return fail(res, 400, 'Pilih nilai 1 sampai 5.')
-  if ((await getTesti(me.name))?.approved) return fail(res, 409, 'Testimonimu sudah tampil. Terima kasih!')
+  if ((await getTesti(me.name))?.approved) return fail(res, 409, 'Ulasanmu sudah tampil. Terima kasih!')
   await saveTesti({ name: me.name, text, rating, approved: false, t: Date.now() })
   res.status(200).json({ ok: true })
 }
