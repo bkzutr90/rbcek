@@ -14,6 +14,27 @@ async function get(url, options) {
 }
 const optional = (url) => get(url).catch(() => null)
 
+// Riwayat username: endpoint ini kadang menolak (mis. 429 karena IP Vercel dipakai ramai-ramai).
+// Coba ulang, pakai ROBLOX_COOKIE bila ditolak tanpa login, dan simpan hasil terakhir yang berhasil.
+async function fetchHistory(id) {
+  const url = `https://users.roblox.com/v1/users/${id}/username-history?limit=50&sortOrder=Desc`
+  const key = 'uhist:' + id
+  let options
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const names = (await get(url, options)).data.map((h) => h.name)
+      await db.set(key, JSON.stringify(names), { ex: 30 * 86400 }).catch(() => {})
+      return names
+    } catch (e) {
+      console.error('Riwayat username gagal', e.status ?? e.name) // lihat di log Vercel
+      if ((e.status === 401 || e.status === 403) && process.env.ROBLOX_COOKIE)
+        options = { headers: { Cookie: `.ROBLOSECURITY=${process.env.ROBLOX_COOKIE}` } }
+      else if (attempt < 2) await new Promise((r) => setTimeout(r, 700 * (attempt + 1)))
+    }
+  }
+  try { return JSON.parse(await db.get(key)) } catch { return null }
+}
+
 // Pengguna yang menyembunyikan status online dibaca "Offline" oleh Roblox. Jika `lastOnline`
 // masih sangat baru, anggap pemain tetap online.
 const ONLINE_GRACE_MS = 2 * 60 * 1000
@@ -128,7 +149,7 @@ export default async function handler(req, res) {
       count('followers'),
       count('followings'),
       optional(`https://groups.roblox.com/v2/users/${id}/groups/roles`),
-      optional(`https://users.roblox.com/v1/users/${id}/username-history?limit=50&sortOrder=Desc`),
+      fetchHistory(id),
       fetchPresence(id).catch((e) => {
         presenceError = e.status ?? (e.name === 'TimeoutError' ? 'timeout' : 'error')
         console.error('Presence gagal', presenceError, e.message)
@@ -155,10 +176,11 @@ export default async function handler(req, res) {
     }
 
     const head0 = head?.data[0]?.imageUrl ?? null
-    await addRecent({ name: user.name, displayName: user.displayName, head: head0 }).catch((e) => console.error('recent gagal', e.message))
+    // Kartu profil otomatis di /akun bukan pencarian: jangan masuk riwayat atau daftar mana pun
+    if (!autoProfile) await addRecent({ name: user.name, displayName: user.displayName, head: head0 }).catch((e) => console.error('recent gagal', e.message))
 
     if (!autoProfile) await trackSeen({ name: user.name, displayName: user.displayName, head: head0 }).catch((e) => console.error('riwayat cek gagal', e.message))
-    await trackCheck(user.name).catch((e) => console.error('hitung cek gagal', e.message))
+    if (!autoProfile) await trackCheck(user.name).catch((e) => console.error('hitung cek gagal', e.message))
 
     // Catat pencarian untuk fitur Premium di /akun. Dilewati hanya untuk kartu profil otomatis di /akun
     // (?self=1 pada akun yang tertaut). Mengecek akun sendiri lewat halaman pengecek tetap terhitung.
@@ -187,13 +209,13 @@ export default async function handler(req, res) {
       official: official?.map((b) => b.name) ?? [],
       primary: primary?.group?.name ?? null,
       avatarType: body?.playerAvatarType ?? null,
-      history: history?.data.map((h) => h.name) ?? null,
+      history,
     }
 
     // Hasil sudah lengkap disusun: baru kuota resmi terpakai
     await slot?.commit()
     // Riwayat pribadi pemilik akun (maks. 30)
-    if (me) await db.push('hist:' + me.name, JSON.stringify({ name: result.name, t: Date.now() }), 30, 90 * 86400).catch(() => {})
+    if (me && !autoProfile) await db.push('hist:' + me.name, JSON.stringify({ name: result.name, t: Date.now() }), 30, 90 * 86400).catch(() => {})
     slot = null
     const quota = await readQuota(me, req).catch(() => null)
     res.status(200).json({ ...result, quota })
