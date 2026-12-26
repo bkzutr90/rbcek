@@ -2,7 +2,7 @@
 import { randomBytes } from 'node:crypto'
 import { db, dbReady } from './_db.js'
 import { createSession, hashPassword, newPayCode, USER_RE, OWNER_USERNAME, blockedText, appealToken, bindDevice, blockIfAlt } from './_auth.js'
-import { notifySignup, notifyAlt } from './auth.js'
+import { notifySignup, notifyAlt, warnSimilar } from './auth.js'
 
 // Akun baru otomatis untuk ID Discord yang belum tertaut. Tanpa password sampai pemiliknya membuat sendiri.
 async function registerDiscord(req, me) {
@@ -53,6 +53,7 @@ export default async function handler(req, res) {
     if (user?.discord?.id !== me.id) {
       user = await registerDiscord(req, me)
       if (await blockIfAlt(req, res, user)) await notifyAlt(req, user)
+      else await warnSimilar(req, user.name)
     }
     if (user.banned) {
       // Pesan dititipkan lewat cookie sebentar (bukan URL, supaya tidak bisa dipalsukan lewat tautan)

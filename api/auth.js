@@ -140,6 +140,7 @@ async function register(req, res) {
     await notifyAlt(req, user)
     return fail(res, 403, blockedText(user), { appeal: await appealToken(user) })
   }
+  await warnSimilar(req, name)
   await createSession(res, name)
   res.status(200).json({ ok: true })
 }
@@ -270,6 +271,31 @@ async function suspended(req, res) {
 }
 
 // Peringatan ke webhook yang sama saat akun alt terdeteksi dan diblokir
+// Peringatan saja (tanpa blokir): akun baru dari IP dan browser yang sama dalam 7 hari terakhir
+export async function warnSimilar(req, name) {
+  try {
+    const { ip } = clientInfo(req)
+    const key = 'fp:' + createHash('sha256').update(ip + '|' + String(req.headers['user-agent'] || '')).digest('hex').slice(0, 24)
+    const others = (await db.range(key, 10)).filter((n) => n !== name && n !== OWNER_USERNAME)
+    await db.push(key, name, 10, 7 * 86400)
+    const url = process.env.SIGNUP_WEBHOOK_URL
+    if (!url || !others.length || name === OWNER_USERNAME) return
+    await sendWebhook(url, { embeds: [{
+      title: '⚠️ Kemungkinan akun alt (belum diblokir)',
+      color: 0xf59e0b,
+      fields: [
+        { name: 'Akun baru', value: '`' + name + '`', inline: true },
+        { name: 'Akun serupa', value: others.map((n) => '`' + n + '`').join(', ') },
+        { name: 'Deteksi', value: 'IP dan browser sama dalam 7 hari. Bisa saja orang berbeda, cek dulu.' },
+        adminLink(req, name),
+      ],
+      timestamp: new Date().toISOString(),
+    }] })
+  } catch (e) {
+    console.error('peringatan alt gagal', e.message)
+  }
+}
+
 export async function notifyAlt(req, user) {
   const url = process.env.SIGNUP_WEBHOOK_URL
   if (!url) return
