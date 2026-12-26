@@ -2,6 +2,7 @@
 import { randomBytes } from 'node:crypto'
 import { db, dbReady } from './_db.js'
 import { createSession, hashPassword, newPayCode, USER_RE, OWNER_USERNAME, blockedText, appealToken, bindDevice, blockIfAlt } from './_auth.js'
+import { recordLogin } from './_perangkat.js'
 import { notifySignup, notifyAlt, warnSimilar } from './auth.js'
 
 // Akun baru otomatis untuk ID Discord yang belum tertaut. Tanpa password sampai pemiliknya membuat sendiri.
@@ -61,8 +62,9 @@ export default async function handler(req, res) {
       res.appendHeader('Set-Cookie', `blokir=${encodeURIComponent(blockedText(user))}; Max-Age=60; Path=/; SameSite=Lax${local ? '' : '; Secure'}`)
       return go(res, '/akun')
     }
-    await createSession(res, user.name, user.sv || 0)
+    const session = await createSession(res, user.name, user.sv || 0)
     await bindDevice(req, res, user.name)
+    await recordLogin(req, user, session)
     go(res, '/akun')
   } catch (e) {
     console.error('login discord gagal', e.message)

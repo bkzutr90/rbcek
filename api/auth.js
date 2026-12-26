@@ -13,6 +13,7 @@ import { clientInfo, trackSeen } from './_stats.js'
 import { findRobloxUser, fetchBio, bioHasCode } from './_roblox.js'
 import { fetchPresence, fetchCloudUser } from './user.js'
 import { cloudReady, cloudFriends } from './_cloud.js'
+import { recordLogin, listDevices } from './_perangkat.js'
 import { CATEGORIES, newId, getTicket, saveTicket, publicTicket, tellOwner } from './_tiket.js'
 import { sendWebhook, sendDm, botReady, notifyPremium, wibDate, WEBHOOK_RE, DISCORD_ID_RE } from './_discord.js'
 
@@ -22,9 +23,9 @@ export const config = { maxDuration: 60 }
 // aksi -> batas permintaan per menit per IP
 const LIMITS = {
   register: 5, login: 10, logout: 30, me: 60, roblox: 10, 'roblox-verify': 12, stalks: 30, grant: 10,
-  password: 6, trial: 5, delete: 4, forgot: 5, reset: 8, 'discord-start': 5, 'discord-verify': 10, 'discord-unlink': 10, notify: 10, payments: 20, 'bot-profile': 30, 'bot-cek': 30, 'bot-friends': 30, 'bot-watch': 5, announce: 30, support: 3, tickets: 30, 'ticket-reply': 6, suspended: 20, fav: 30, cards: 30, watch: 20, redeem: 10, 
+  password: 6, trial: 5, delete: 4, forgot: 5, reset: 8, 'discord-start': 5, 'discord-verify': 10, 'discord-unlink': 10, notify: 10, payments: 20, 'bot-profile': 30, 'bot-cek': 30, 'bot-friends': 30, 'bot-watch': 5, announce: 30, sessions: 20, 'sessions-revoke': 5, support: 3, tickets: 30, 'ticket-reply': 6, suspended: 20, fav: 30, cards: 30, watch: 20, redeem: 10, 
 }
-const GET_ACTIONS = new Set(['me', 'stalks', 'payments', 'bot-profile', 'bot-cek', 'bot-watch', 'bot-friends', 'cards', 'announce'])
+const GET_ACTIONS = new Set(['me', 'stalks', 'payments', 'bot-profile', 'bot-cek', 'bot-watch', 'bot-friends', 'cards', 'announce', 'sessions'])
 const TRIAL_DAYS = 7
 const ROBLOX_COOLDOWN = 7 * 86400e3
 const MAX_FAILS = 8 // salah password berturut-turut sebelum akun dikunci 15 menit
@@ -69,6 +70,16 @@ export default async function handler(req, res) {
     const me = await getUser(req)
     if (action === 'fav') return await fav(req, res, me)
     if (action === 'cards') return await cards(res, me)
+    if (action === 'sessions') return me ? res.status(200).json({ items: await listDevices(req, me) }) : fail(res, 401, 'Masuk dulu.')
+    if (action === 'sessions-revoke') {
+      if (req.method !== 'POST') return fail(res, 405, 'Metode tidak diizinkan.')
+      if (!me) return fail(res, 401, 'Masuk dulu.')
+      // Menaikkan versi mematikan semua sesi; perangkat ini langsung diberi sesi baru
+      me.sv = (me.sv || 0) + 1
+      await saveUser(me)
+      await createSession(res, me.name, me.sv)
+      return res.status(200).json({ ok: true })
+    }
     if (action === 'watch') return await watch(req, res, me)
     if (action === 'redeem') return await redeem(req, res, me)
     if (action === 'announce') return res.status(200).json({ items: JSON.parse((await db.get('announce')) || 'null') })
@@ -143,7 +154,7 @@ async function register(req, res) {
     return fail(res, 403, blockedText(user), { appeal: await appealToken(user) })
   }
   await warnSimilar(req, name)
-  await createSession(res, name)
+  await recordLogin(req, user, await createSession(res, name))
   res.status(200).json({ ok: true })
 }
 
@@ -375,8 +386,9 @@ async function login(req, res) {
   }
   await db.del(failKey)
   if (user.banned) return fail(res, 403, blockedText(user), { appeal: await appealToken(user) })
-  await createSession(res, name, user.sv || 0, body.remember !== false)
+  const session = await createSession(res, name, user.sv || 0, body.remember !== false)
   await bindDevice(req, res, name)
+  await recordLogin(req, user, session)
   res.status(200).json({ ok: true })
 }
 

@@ -85,6 +85,7 @@ export async function createSession(res, name, ver = 0, remember = true) {
   const sid = randomBytes(32).toString('base64url')
   await db.set('s:' + sha(sid), `${name}|${ver}`, { ex: SESSION_TTL })
   setCookie(res, sid, SESSION_TTL, remember)
+  return sha(sid)
 }
 
 export async function destroySession(req, res) {
@@ -190,6 +191,7 @@ const ALT_REASON = 'Terdeteksi sebagai akun alt'
 export async function bindDevice(req, res, name) {
   let did = /(?:^|;\s*)rbc_did=([\w-]{20,60})/.exec(req.headers.cookie || '')?.[1]
   did ||= randomBytes(24).toString('base64url')
+  req.did = did
   const secure = process.env.VERCEL ? '; Secure' : ''
   res.appendHeader('Set-Cookie', `rbc_did=${did}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${DEVICE_TTL}${secure}`)
   const first = await db.get('dev:' + did)

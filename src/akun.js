@@ -800,6 +800,28 @@ function premiumBox(u) {
   return box
 }
 
+// ---------- Perangkat yang login (dimuat saat dibuka) ----------
+function devicesFold() {
+  const list = el('div', {}, el('p', { className: 'muted', textContent: 'Memuat…' }))
+  const out = el('button', { type: 'button', className: 'ghost', textContent: 'Keluar dari semua perangkat lain' })
+  const fill = async () => {
+    try {
+      const { items } = await must(await api('/api/auth?action=sessions'))
+      list.replaceChildren(...items.map((d) => el('p', {},
+        el('b', { textContent: d.device + (d.current ? ' (perangkat ini)' : '') }), el('br'),
+        el('span', { className: 'muted fine', textContent: `${d.place} • ${new Date(d.t).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}` }))))
+    } catch (e) { list.replaceChildren(el('p', { className: 'muted', textContent: netError(e) })) }
+  }
+  out.addEventListener('click', () => run(out, 'Memproses…', async () => {
+    await must(await post('sessions-revoke'))
+    await fill()
+    toast.ok('Perangkat lain sudah keluar.')
+  }))
+  const fold = el('details', { className: 'fold' }, el('summary', { textContent: 'Perangkat yang login' }), list, out)
+  fold.addEventListener('toggle', () => { if (fold.open) fill() })
+  return fold
+}
+
 // ---------- Keamanan: ganti password & hapus akun ----------
 function securityBox(u) {
   const pw = (ph, ac) => el('input', { type: 'password', placeholder: ph, autocomplete: ac, maxLength: 72, required: true })
@@ -818,7 +840,8 @@ function securityBox(u) {
 
   if (u.noPass) { cur.required = false; cur.hidden = true; chBtn.textContent = 'Buat password' }
   const box = el('section', { className: 'box' }, el('h3', { textContent: 'Keamanan' }),
-    el('details', { className: 'fold' }, el('summary', { textContent: u.noPass ? 'Buat password' : 'Ganti password' }), chForm))
+    el('details', { className: 'fold' }, el('summary', { textContent: u.noPass ? 'Buat password' : 'Ganti password' }), chForm),
+    devicesFold())
   if (u.owner) return box.appendChild(el('p', { className: 'muted fine', textContent: 'Akun owner tidak bisa dihapus dari sini.' })), box
 
   const dpw = pw('Password', 'current-password')
