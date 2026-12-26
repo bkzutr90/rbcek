@@ -243,6 +243,14 @@ async function testimonial(req, res, me) {
   if (!(rating >= 1 && rating <= 5)) return fail(res, 400, 'Pilih nilai 1 sampai 5.')
   if (await getTesti(me.name)) return fail(res, 409, 'Kamu sudah memberikan ulasan. Terima kasih!')
   await saveTesti({ name: me.name, text, rating, approved: false, t: Date.now() })
+  // Notifikasi ke webhook yang sama dengan '🔥 API bermasalah'; gagal kirim tidak membatalkan ulasan
+  const hook = process.env.ALERT_WEBHOOK_URL || process.env.SIGNUP_WEBHOOK_URL
+  if (hook) await sendWebhook(hook, { embeds: [{ title: '📝 Ulasan baru', color: 0xfbbf24, timestamp: new Date().toISOString(), fields: [
+    { name: 'Username', value: '`' + me.name + '`', inline: true },
+    { name: 'Nilai', value: '★'.repeat(rating) + '☆'.repeat(5 - rating), inline: true },
+    { name: 'Ulasan', value: text },
+    { name: 'Status', value: 'Menunggu persetujuan di admin' },
+  ] }] }).catch((e) => console.error('notifikasi ulasan gagal', e.status ?? e.message))
   res.status(200).json({ ok: true })
 }
 
