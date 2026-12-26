@@ -980,8 +980,8 @@ function testiCard() {
   const paint = () => [...stars.children].forEach((b, i) => { b.classList.toggle('on', i < value); b.ariaPressed = String(i + 1 === value) })
   for (let n = 1; n <= 5; n++) stars.append(el('button', { type: 'button', textContent: '★', ariaLabel: `${n} bintang`, onclick: () => { value = n; paint() } }))
   paint()
-  const text = el('textarea', { rows: 3, minLength: 10, maxLength: 200, required: true, placeholder: 'Ceritakan pengalamanmu (10–200 karakter)', ariaLabel: 'Testimoni' })
-  const go = el('button', { type: 'submit', textContent: 'Kirim testimoni' })
+  const text = el('textarea', { rows: 3, minLength: 10, maxLength: 200, required: true, placeholder: 'Ceritakan pengalamanmu (10–200 karakter)', ariaLabel: 'Ulasan' })
+  const go = el('button', { type: 'submit', textContent: 'Kirim ulasan' })
   const form = el('form', { className: 'plain' }, stars, text, go)
   form.addEventListener('submit', (e) => {
     e.preventDefault()

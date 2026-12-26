@@ -202,10 +202,10 @@ const testiPanel = () => el('div', { className: 'tk' }, ...(testimonials.length 
   el('p', { className: 'tk-meta', textContent: t.text }),
   el('div', { className: 'tk-foot' },
     t.approved ? el('span') : el('button', { type: 'button', textContent: 'Setujui (+3 hari Premium)', onclick: () => ticketAct({ action: 'testi-approve', name: t.name }) }),
-    el('button', { type: 'button', className: 'tk-del', textContent: 'Hapus', onclick: () => ticketAct({ action: 'testi-delete', name: t.name }) })))) : [el('p', { className: 'muted', textContent: 'Belum ada testimoni.' })]))
+    el('button', { type: 'button', className: 'tk-del', textContent: 'Hapus', onclick: () => ticketAct({ action: 'testi-delete', name: t.name }) })))) : [el('p', { className: 'muted', textContent: 'Belum ada ulasan.' })]))
 
 function tabbed(panels) {
-  const names = { users: `Pengguna (${users.length})`, voucher: `Kode Redeem (${vouchers.length})`, tiket: `Tiket (${tickets.filter((t) => t.status === 'Pending').length} pending)`, banding: `Banding (${appeals().filter(waiting).length} pending)`, pengumuman: 'Pengumuman', testimoni: `Testimoni (${testimonials.filter((t) => !t.approved).length} baru)`, log: `Log admin (${adminLog.length})` }
+  const names = { users: `Pengguna (${users.length})`, voucher: `Kode Redeem (${vouchers.length})`, tiket: `Tiket (${tickets.filter((t) => t.status === 'Pending').length} pending)`, banding: `Banding (${appeals().filter(waiting).length} pending)`, pengumuman: 'Pengumuman', testimoni: `Ulasan (${testimonials.filter((t) => !t.approved).length} baru)`, log: `Log admin (${adminLog.length})` }
   const bar = el('div', { className: 'utabs' })
   const show = (key) => {
     tab = key
