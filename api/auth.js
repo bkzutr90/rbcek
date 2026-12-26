@@ -1,0 +1,778 @@
+import { createHash } from 'node:crypto'
+import { timingSafeEqual } from 'node:crypto'
+import { guard, isBot } from './_guard.js'
+import { db, dbReady } from './_db.js'
+import {
+  PRICE, USER_RE, hashPassword, checkPassword, readBody, createSession, destroySession,
+  getUser, saveUser, isPremium, isOwner, OWNER_USERNAME, junkName, blockedText, bindDevice, blockIfAlt, appealToken, addAppeal, appealMsgs, newPayCode, addPremium, publicUser,
+  newCode, newDigits, setPassword, logPayment, grantPremium, isPermanent, removeUser,
+} from './_auth.js'
+import { readQuota, syncQuota, reserve, hasOpened } from './_quota.js'
+import { readStalks, stalkBase, maskIp, parseDevice } from './_stalk.js'
+import { clientInfo, trackSeen } from './_stats.js'
+import { findRobloxUser, fetchBio, bioHasCode } from './_roblox.js'
+import { fetchPresence, fetchCloudUser } from './user.js'
+import { cloudReady, cloudFriends } from './_cloud.js'
+import { CATEGORIES, newId, getTicket, saveTicket, publicTicket, tellOwner } from './_tiket.js'
+import { sendWebhook, sendDm, botReady, notifyPremium, wibDate, WEBHOOK_RE, DISCORD_ID_RE } from './_discord.js'
+
+// Daftar teman lewat Open Cloud bisa memakan waktu lebih dari 30 detik
+export const config = { maxDuration: 60 }
+
+// aksi -> batas permintaan per menit per IP
+const LIMITS = {
+  register: 5, login: 10, logout: 30, me: 60, roblox: 10, 'roblox-verify': 12, stalks: 30, grant: 10,
+  password: 6, trial: 5, delete: 4, forgot: 5, reset: 8, 'discord-start': 5, 'discord-verify': 10, 'discord-unlink': 10, notify: 10, payments: 20, 'bot-profile': 30, 'bot-cek': 30, 'bot-friends': 30, 'bot-watch': 5, support: 3, tickets: 30, 'ticket-reply': 6, suspended: 20, fav: 30, cards: 30, watch: 20, redeem: 10, 
+}
+const GET_ACTIONS = new Set(['me', 'stalks', 'payments', 'bot-profile', 'bot-cek', 'bot-watch', 'bot-friends', 'cards'])
+const TRIAL_DAYS = 7
+const ROBLOX_COOLDOWN = 7 * 86400e3
+const MAX_FAILS = 8 // salah password berturut-turut sebelum akun dikunci 15 menit
+const VERIFY_TTL = 900 // kode verifikasi berlaku 15 menit
+const DM_CODE_TTL = 600
+
+let dummy // untuk menyamakan waktu respons saat username tidak ada
+const fail = (res, code, error, extra = {}) => res.status(code).json({ error, ...extra })
+
+function ownerKeyOk(sent) {
+  const key = process.env.OWNER_KEY
+  if (!key) return false
+  const a = Buffer.from(String(sent || '')), b = Buffer.from(key)
+  return a.length === b.length && timingSafeEqual(a, b)
+}
+
+export default async function handler(req, res) {
+  const action = String(req.query.action || '')
+  if (!(action in LIMITS)) return fail(res, 404, 'Aksi tidak dikenal.')
+  if (req.method !== (GET_ACTIONS.has(action) ? 'GET' : 'POST')) return fail(res, 405, 'Metode tidak diizinkan.')
+  if (!dbReady()) return fail(res, 503, 'Database (Redis) belum diatur di server.')
+  // grant dipanggil dari /admin dengan kunci owner (bukan token sesi), jadi tanpa token seperti /api/stats
+  if (!(await guard(req, res, { name: 'auth-' + action, limit: LIMITS[action], token: action !== 'grant' }))) return
+  res.setHeader('Cache-Control', 'no-store')
+
+  try {
+    if (action === 'bot-profile') return await botProfile(req, res)
+    if (action === 'bot-cek') return await botCek(req, res)
+    if (action === 'bot-friends') return await botFriends(req, res)
+    if (action === 'bot-watch') return await botWatch(req, res)
+    if (action === 'register') return await register(req, res)
+    if (action === 'login') return await login(req, res)
+    if (action === 'suspended') return await suspended(req, res)
+    if (action === 'support') return await support(req, res)
+    if (action === 'tickets') return await tickets(req, res)
+    if (action === 'ticket-reply') return await ticketReply(req, res)
+    if (action === 'logout') { await destroySession(req, res); return res.status(200).json({ ok: true }) }
+    if (action === 'grant') return await grant(req, res)
+    if (action === 'forgot') return await forgot(req, res)
+    if (action === 'reset') return await reset(req, res)
+
+    const me = await getUser(req)
+    if (action === 'fav') return await fav(req, res, me)
+    if (action === 'cards') return await cards(res, me)
+    if (action === 'watch') return await watch(req, res, me)
+    if (action === 'redeem') return await redeem(req, res, me)
+    if (action === 'me') {
+      // Akun yang menautkan Discord sebelum ada indeks 'dc:' ikut terdaftar saat membuka /akun
+      if (me?.discord?.id) await db.set('dc:' + me.discord.id, me.name)
+      if (me) await bindDevice(req, res, me.name) // pengguna yang sudah login ikut tercatat perangkatnya
+      const user = me ? publicUser(me) : null
+      const saweria = process.env.SAWERIA_USER
+      const quota = me ? await readQuota(me, req) : null
+      return res.status(200).json({ user, quota, price: PRICE, payUrl: saweria ? `https://saweria.co/${encodeURIComponent(saweria)}` : null, discordBot: botReady(), discordLogin: Boolean(process.env.DISCORD_CLIENT_ID && process.env.DISCORD_CLIENT_SECRET) })
+    }
+    if (!me) return fail(res, 401, 'Masuk dulu untuk melanjutkan.')
+    if (action === 'roblox') return await startRoblox(req, res, me)
+    if (action === 'roblox-verify') return await verifyRoblox(req, res, me)
+    if (action === 'trial') return await claimTrial(res, me)
+    if (action === 'password') return await changePassword(req, res, me)
+    if (action === 'delete') return await deleteAccount(req, res, me)
+    if (action === 'discord-start') return await discordStart(req, res, me)
+    if (action === 'discord-verify') return await discordVerify(req, res, me)
+    if (action === 'discord-unlink') return await discordUnlink(res, me)
+    if (action === 'notify') return await setNotify(req, res, me)
+    if (action === 'payments') return res.status(200).json({ items: (await db.range('pays:' + me.name, 50)).map((v) => { try { return JSON.parse(v) } catch { return null } }).filter(Boolean) })
+    if (action === 'stalks') {
+      if (!me.roblox) return fail(res, 400, 'Atur username Roblox dulu di profil.')
+      if (me.roblox.verified !== true) return fail(res, 403, 'Verifikasi kepemilikan akun Roblox dulu supaya catatan stalk hanya bisa dilihat pemilik asli.', { needVerify: true })
+      if (!isPremium(me)) return fail(res, 402, 'Fitur ini khusus Premium.', { locked: true, price: PRICE })
+      return res.status(200).json({ ...(await readStalks(me)), premiumUntil: me.premiumUntil || 0, owner: isOwner(me) })
+    }
+  } catch (e) {
+    console.error('auth gagal', action, e.message)
+    return fail(res, 500, 'Terjadi kesalahan di server. Coba lagi.')
+  }
+}
+
+function credentials(body) {
+  return { name: String(body.username || '').trim().toLowerCase(), pw: String(body.password || '') }
+}
+
+const SIGNUP_PER_IP = 3 // akun baru per jaringan per 24 jam (operator seluler sering berbagi IP)
+
+async function register(req, res) {
+  const body = await readBody(req)
+  const { name, pw } = credentials(body)
+  if (body.age16 !== true) return fail(res, 400, 'Fitur ini khusus pengguna berusia 16 tahun ke atas.')
+  if (!USER_RE.test(name)) return fail(res, 400, 'Username 3–20 karakter: huruf kecil, angka, atau garis bawah.')
+  if (pw.length < 6 || pw.length > 72) return fail(res, 400, 'Password minimal 6 karakter (maksimal 72).')
+  if (name === OWNER_USERNAME && !ownerKeyOk(body.ownerKey)) {
+    await new Promise((r) => setTimeout(r, 800))
+    return fail(res, 403, 'Username ini dicadangkan untuk owner. Isi kunci owner untuk mendaftar.', { needOwnerKey: true })
+  }
+
+  const junk = name !== OWNER_USERNAME && junkName(name)
+  if (junk) return fail(res, 400, junk)
+  const ipKey = 'signup:' + createHash('sha256').update(clientInfo(req).ip).digest('hex').slice(0, 16)
+  if ((await db.incr(ipKey, 86400)) > SIGNUP_PER_IP) return fail(res, 429, 'Terlalu banyak akun dibuat dari jaringan ini. Coba lagi besok.')
+
+  const code = newPayCode()
+  const user = { name, pass: await hashPassword(pw), created: Date.now(), roblox: null, premiumUntil: 0, code }
+  const ref = String(body.ref || '').toLowerCase()
+  if (USER_RE.test(ref) && ref !== name && (await db.get('u:' + ref))) user.ref = ref
+  // nx: dua pendaftaran bersamaan dengan username sama tidak bisa dua-duanya berhasil
+  if (!(await db.set('u:' + name, JSON.stringify(user), { nx: true }))) {
+    await db.decr(ipKey) // gagal daftar tidak mengurangi jatah
+    return fail(res, 409, 'Username sudah dipakai.')
+  }
+  await db.set('code:' + code, name)
+  await notifySignup(req, name)
+  if (await blockIfAlt(req, res, user)) {
+    await notifyAlt(req, user)
+    return fail(res, 403, blockedText(user), { appeal: await appealToken(user) })
+  }
+  await createSession(res, name)
+  res.status(200).json({ ok: true })
+}
+
+// ---------- Daftar favorit ----------
+async function fav(req, res, me) {
+  if (req.method !== 'POST') return fail(res, 405, 'Metode tidak diizinkan.')
+  if (!me) return fail(res, 401, 'Masuk dulu.')
+  const body = await readBody(req)
+  const name = String(body.name || '').trim().toLowerCase()
+  if (!USER_RE.test(name)) return fail(res, 400, 'Username Roblox tidak valid.')
+  const favs = (me.favs || []).filter((n) => n !== name)
+  if (body.on) {
+    if (favs.length >= 30) return fail(res, 400, 'Favorit maksimal 30 akun.')
+    favs.unshift(name)
+  }
+  me.favs = favs
+  await saveUser(me)
+  res.status(200).json({ favs })
+}
+
+// Nama tampilan dan foto untuk kartu di daftar favorit dan pantau
+async function cards(res, me) {
+  if (!me) return fail(res, 401, 'Masuk dulu.')
+  const names = [...new Set([...(me.favs || []), ...(me.watch || []).map((w) => w.name.toLowerCase())])]
+  const items = {}
+  if (!names.length) return res.status(200).json({ items })
+  try {
+    const found = await fetch('https://users.roblox.com/v1/usernames/users', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ usernames: names, excludeBannedUsers: false }), signal: AbortSignal.timeout(7000) })
+    if (!found.ok) throw new Error('Roblox HTTP ' + found.status)
+    const users = (await found.json()).data || []
+    const img = users.length ? await roblox(`https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds=${users.map((u) => u.id).join(',')}&size=150x150&format=Png`).catch(() => null) : null
+    const heads = Object.fromEntries((img?.data || []).map((t) => [t.targetId, t.imageUrl]))
+    for (const u of users) items[u.requestedUsername.toLowerCase()] = { name: u.name, displayName: u.displayName, head: heads[u.id] || null }
+  } catch (e) { console.error('kartu akun gagal', e.status ?? e.message) }
+  res.status(200).json({ items })
+}
+
+// ---------- Kode voucher Premium (sekali pakai) ----------
+async function redeem(req, res, me) {
+  if (req.method !== 'POST') return fail(res, 405, 'Metode tidak diizinkan.')
+  if (!me) return fail(res, 401, 'Masuk dulu.')
+  if ((await db.incr('redeem:' + me.name, 3600)) > 10) return fail(res, 429, 'Terlalu banyak percobaan. Coba lagi 1 jam lagi.')
+  const code = String((await readBody(req)).code || '').trim().toUpperCase()
+  const v = /^[A-Z0-9-]{6,20}$/.test(code) && JSON.parse((await db.get('voucher:' + code)) || 'null')
+  if (!v || v.exp < Date.now()) return fail(res, 404, 'Kode tidak ditemukan atau sudah kedaluwarsa.')
+  if (isPermanent(me) || isOwner(me)) return fail(res, 400, 'Akunmu sudah Premium permanen.')
+  // Satu akun hanya sekali per kode, dan total pemakai tidak boleh melewati kuota
+  const KEEP = 5 * 365 * 86400
+  const before = await db.get('vused:' + code)
+  if (before) await db.set('vcount:' + code, '1', { nx: true }) // kode lama (sebelum ada kuota) sudah terpakai 1x
+  const claim = `vclaim:${code}:${me.name}`
+  if (before === me.name || !(await db.set(claim, '1', { nx: true }))) return fail(res, 409, 'Kamu sudah memakai kode ini.')
+  if ((await db.incr('vcount:' + code, KEEP)) > (v.max || 1)) {
+    await db.decr('vcount:' + code)
+    await db.del(claim)
+    return fail(res, 409, 'Kuota kode ini sudah habis.')
+  }
+  await db.set('vused:' + code, me.name)
+  await grantPremium(me, { days: v.days })
+  await logPayment(me.name, { amount: 0, via: 'voucher', days: v.days }).catch(() => {})
+  res.status(200).json({ days: v.days, user: publicUser(me) })
+}
+
+// Tautan langsung ke detail akun di admin
+const adminLink = (req, name) => ({ name: 'Tindakan', value: `[Buka di admin untuk blokir](https://${req.headers.host}/admin/user_info?u=${name})` })
+
+// Form /support membuat tiket
+async function support(req, res) {
+  const body = await readBody(req)
+  const username = String(body.username || '').trim(), email = String(body.email || '').trim()
+  const category = String(body.category || ''), message = String(body.message || '').trim()
+  if (!/^[A-Za-z0-9_]{3,20}$/.test(username)) return fail(res, 400, 'Username tidak valid (3–20 huruf, angka, atau _).')
+  if (email && (email.length > 100 || !/^[^\s@`]+@[^\s@`]+\.[^\s@`]+$/.test(email))) return fail(res, 400, 'Email tidak valid.')
+  if (!Object.hasOwn(CATEGORIES, category)) return fail(res, 400, 'Pilih kategori bantuan.')
+  if (message.length < 10 || message.length > 1000) return fail(res, 400, 'Pesan harus 10–1000 karakter.')
+  const ipKey = 'support:' + createHash('sha256').update(clientInfo(req).ip).digest('hex').slice(0, 16)
+  if ((await db.incr(ipKey, 3600)) > 5) return fail(res, 429, 'Terlalu banyak tiket dari jaringan ini. Coba lagi 1 jam lagi.')
+  const me = await getUser(req)
+  const t = { id: newId(), username, email, category, account: me?.name || null, status: 'Pending', created: Date.now(), msgs: [{ from: 'user', text: message, t: Date.now() }] }
+  await saveTicket(t)
+  if (me) await db.push('tickets:' + me.name, t.id, 30, 180 * 86400)
+  await tellOwner(req, t, message, '🎫 Tiket baru')
+  res.status(200).json({ id: t.id })
+}
+
+// Riwayat: ID yang disimpan browser + tiket milik akun yang sedang login
+async function tickets(req, res) {
+  const body = await readBody(req)
+  const me = await getUser(req)
+  const ids = new Set([...(Array.isArray(body.ids) ? body.ids.slice(0, 30).map(String) : []), ...(me ? await db.range('tickets:' + me.name, 30) : [])])
+  const items = (await Promise.all([...ids].map(getTicket))).filter(Boolean).sort((a, b) => b.updated - a.updated)
+  res.status(200).json({ items: items.map(publicTicket) })
+}
+
+async function ticketReply(req, res) {
+  const body = await readBody(req)
+  const t = await getTicket(String(body.id || '')), text = String(body.text || '').trim()
+  if (!t) return fail(res, 404, 'Tiket tidak ditemukan.')
+  if (text.length < 2 || text.length > 1000) return fail(res, 400, 'Pesan harus 2–1000 karakter.')
+  if (t.msgs.length >= 40) return fail(res, 400, 'Percakapan sudah penuh. Buat tiket baru.')
+  t.msgs.push({ from: 'user', text, t: Date.now() })
+  t.status = 'Pending'
+  await saveTicket(t)
+  await tellOwner(req, t, text, '💬 Balasan tiket')
+  res.status(200).json({ ok: true })
+}
+
+// Halaman /suspended: akun diblokir tidak dapat sesi, hanya tiket banding untuk membaca dan mengirim pesan
+async function suspended(req, res) {
+  const body = await readBody(req)
+  const token = String(body.token || ''), text = String(body.text || '').trim()
+  const name = token && (await db.get('appeal:' + token))
+  const user = name ? JSON.parse((await db.get('u:' + name)) || 'null') : null
+  if (!user) return fail(res, 403, 'Sesi halaman ini habis.')
+  if (!user.banned) return res.status(200).json({ active: true })
+  if (text) {
+    if (user.appeal?.rejected) return fail(res, 409, 'Banding sudah ditolak.')
+    if (text.length < 10 || text.length > 1000) return fail(res, 400, 'Pesan harus 10–1000 karakter.')
+    const last = appealMsgs(user).slice(-5)
+    if (last.length === 5 && last.every((m) => m.from === 'user')) return fail(res, 429, 'Tunggu balasan owner dulu.')
+    addAppeal(user, 'user', text)
+    await saveUser(user)
+    const url = process.env.SUPPORT_WEBHOOK_URL || process.env.SIGNUP_WEBHOOK_URL
+    if (url) await sendWebhook(url, { embeds: [{ title: '📩 Banding blokir', color: 0xf59e0b, fields: [{ name: 'Username', value: '`' + name + '`' }, { name: 'Pesan', value: text }, adminLink(req, name)] }] }).catch((e) => console.error('notifikasi banding gagal', e.message))
+  }
+  res.status(200).json({ name: user.name, reason: user.banReason || '', since: user.bannedAt || 0, by: user.bannedBy || '', rejected: Boolean(user.appeal?.rejected), msgs: appealMsgs(user) })
+}
+
+// Peringatan ke webhook yang sama saat akun alt terdeteksi dan diblokir
+export async function notifyAlt(req, user) {
+  const url = process.env.SIGNUP_WEBHOOK_URL
+  if (!url) return
+  try {
+    await sendWebhook(url, { embeds: [{
+      title: '🚫 Akun alt terdeteksi & diblokir',
+      color: 0xef4444,
+      fields: [
+        { name: 'Akun alt', value: '`' + user.name + '`', inline: true },
+        { name: 'Akun pertama', value: '`' + user.altOf + '`', inline: true },
+        { name: 'Deteksi', value: 'Perangkat/browser yang sama' },
+        adminLink(req, user.name),
+      ],
+      timestamp: new Date().toISOString(),
+    }] })
+  } catch (e) {
+    console.error('notifikasi alt gagal', e.message)
+  }
+}
+
+// Beri tahu owner di Discord saat ada akun baru. URL webhook ada di env SIGNUP_WEBHOOK_URL (bukan di kode);
+// tanpa env ini notifikasi dilewati. Gagal kirim tidak boleh menggagalkan pendaftaran.
+export async function notifySignup(req, name, discordId) {
+  const url = process.env.SIGNUP_WEBHOOK_URL
+  if (!url) return
+  try {
+    const c = clientInfo(req)
+    const where = [c.city, c.region, c.country].filter(Boolean).join(', ') || 'Tidak diketahui'
+    await sendWebhook(url, { embeds: [{
+      title: '🆕 Akun baru terdaftar',
+      color: 0x4d8dff,
+      fields: [
+        { name: 'Username', value: '`' + name + '`', inline: true },
+        ...(discordId ? [{ name: 'Daftar lewat Discord', value: `<@${discordId}> (\`${discordId}\`)` }] : []),
+        { name: 'Waktu', value: new Date().toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' }) + ' WIB', inline: true },
+        { name: 'IP (sebagian)', value: '`' + maskIp(c.ip) + '`', inline: true },
+        { name: 'Lokasi perkiraan', value: where },
+        { name: 'Perangkat', value: parseDevice(String(req.headers['user-agent'] || '')) },
+        adminLink(req, name),
+      ],
+      timestamp: new Date().toISOString(),
+    }] })
+  } catch (e) { console.error('notifikasi daftar gagal', e.status ?? e.message) }
+}
+
+async function login(req, res) {
+  const body = await readBody(req)
+  const { name, pw } = credentials(body)
+  if (!USER_RE.test(name) || !pw) return fail(res, 401, 'Username atau password salah.')
+  const failKey = 'fail:' + name
+  if ((Number(await db.get(failKey)) || 0) >= MAX_FAILS)
+    return fail(res, 429, 'Terlalu banyak percobaan. Coba lagi sekitar 15 menit.')
+
+  const raw = await db.get('u:' + name)
+  const user = raw ? JSON.parse(raw) : null
+  dummy ||= await hashPassword('dummy-password')
+  const ok = await checkPassword(pw, user ? user.pass : dummy)
+  if (!user || !ok) {
+    await db.incr(failKey, 900)
+    return fail(res, 401, 'Username atau password salah.')
+  }
+  await db.del(failKey)
+  if (user.banned) return fail(res, 403, blockedText(user), { appeal: await appealToken(user) })
+  await createSession(res, name, user.sv || 0, body.remember !== false)
+  await bindDevice(req, res, name)
+  res.status(200).json({ ok: true })
+}
+
+// Langkah 1: cari akun Roblox, buat kode unik yang harus ditempel di bio Roblox
+async function startRoblox(req, res, me) {
+  const body = await readBody(req)
+  const input = String(body.roblox || '').trim().replace(/^@/, '')
+  if (!/^\w{3,20}$/.test(input)) return fail(res, 400, 'Username Roblox berisi 3–20 huruf, angka, atau garis bawah.')
+
+  let found
+  try { found = await findRobloxUser(input) } catch (e) {
+    console.error('cek username roblox gagal', e.message)
+    return fail(res, 502, 'Roblox tidak merespons. Coba lagi.')
+  }
+  if (!found?.id) return fail(res, 404, `Akun Roblox “${input}” tidak ditemukan.`)
+  if (me.roblox?.verified === true && me.roblox.id === found.id) return res.status(200).json({ ok: true, user: publicUser(me) })
+  if (me.roblox?.verified === true && me.roblox.id !== found.id && Date.now() - me.roblox.at < ROBLOX_COOLDOWN)
+    return fail(res, 429, 'Username Roblox hanya bisa diganti 7 hari sekali.')
+
+  // Kode lama dipakai ulang bila untuk akun yang sama, supaya memuat ulang halaman tidak membatalkan kode
+  const prev = await db.get('vfy:' + me.name)
+  const old = prev ? JSON.parse(prev) : null
+  const code = old && old.id === found.id ? old.code : newCode('RBC')
+  await db.set('vfy:' + me.name, JSON.stringify({ id: found.id, name: found.name, code }), { ex: VERIFY_TTL })
+  res.status(200).json({ ok: true, pending: { name: found.name, id: found.id, code, ttl: VERIFY_TTL } })
+}
+
+// Langkah 2: cek bio Roblox; bila kode ada, username resmi tersimpan atas nama akun ini
+async function verifyRoblox(req, res, me) {
+  const raw = await db.get('vfy:' + me.name)
+  if (!raw) return fail(res, 400, 'Kode verifikasi kedaluwarsa. Mulai lagi dari memasukkan username.')
+  const p = JSON.parse(raw)
+  let bio
+  try { bio = await fetchBio(p.id) } catch (e) {
+    console.error('baca bio gagal', e.message)
+    return fail(res, 502, 'Roblox tidak merespons. Coba lagi.')
+  }
+  if (!bioHasCode(bio, p.code))
+    return fail(res, 422, 'Kode belum ditemukan di bio akun Roblox itu. Simpan bio, tunggu beberapa detik, lalu coba lagi.')
+
+  // Satu akun Roblox hanya untuk satu akun di sini. Klaim lama yang belum terverifikasi boleh diambil alih
+  // oleh pemilik asli (yang terbukti lewat bio); klaim yang sudah terverifikasi tidak bisa direbut.
+  const claim = 'rb:' + p.id
+  const holder = await db.get(claim)
+  if (holder && holder !== me.name) {
+    const hraw = await db.get('u:' + holder)
+    const h = hraw ? JSON.parse(hraw) : null
+    if (h?.roblox?.id === p.id && h.roblox.verified === true)
+      return fail(res, 409, 'Akun Roblox ini sudah terverifikasi di akun lain. Satu username hanya untuk satu akun.')
+    if (h?.roblox?.id === p.id) { h.roblox = null; await saveUser(h) } // klaim palsu/lama dilepas
+    await db.set(claim, me.name)
+  } else if (!holder && !(await db.set(claim, me.name, { nx: true })) && (await db.get(claim)) !== me.name) {
+    return fail(res, 409, 'Akun Roblox ini sudah dipasang di akun lain. Satu username hanya untuk satu akun.')
+  }
+
+  const old = me.roblox
+  me.roblox = old && old.id === p.id
+    ? { ...old, name: p.name, verified: true, vat: Date.now() } // tautan lama sekadar ditingkatkan jadi terverifikasi
+    : { name: p.name, id: p.id, at: Date.now(), base: await stalkBase(p.name), verified: true, vat: Date.now() }
+  try { await saveUser(me) } catch (e) { if (!old || old.id !== p.id) await db.del(claim); throw e }
+  if (old && old.id !== p.id && (await db.get('rb:' + old.id)) === me.name) await db.del('rb:' + old.id)
+  await db.del('vfy:' + me.name)
+  await syncQuota(me).catch((e) => console.error('sinkron kuota gagal', e.message))
+  res.status(200).json({ ok: true, user: publicUser(me) })
+}
+
+// Cek password saat mengganti/menghapus; memakai penghitung gagal yang sama dengan login
+async function passwordOk(res, me, pw) {
+  const failKey = 'fail:' + me.name
+  if ((Number(await db.get(failKey)) || 0) >= MAX_FAILS) { fail(res, 429, 'Terlalu banyak percobaan. Coba lagi sekitar 15 menit.'); return false }
+  if (!(await checkPassword(String(pw || ''), me.pass))) { await db.incr(failKey, 900); fail(res, 401, 'Password saat ini salah.'); return false }
+  await db.del(failKey)
+  return true
+}
+
+// Trial Premium gratis 7 hari, 1x per akun. Syaratnya Roblox terverifikasi dan Premium sedang tidak aktif.
+// Penanda 'trial:<username>' dan 'trial:rb:<id Roblox>' sengaja tidak ikut dihapus saat akun dihapus,
+// supaya trial tidak bisa diambil ulang dengan daftar ulang / memakai akun Roblox yang sama.
+async function claimTrial(res, me) {
+  if (isOwner(me) || isPremium(me)) return fail(res, 400, 'Premium kamu sedang aktif. Trial hanya untuk akun gratis.')
+  if (me.trial) return fail(res, 409, 'Trial gratis sudah pernah kamu pakai.')
+  if (me.roblox?.verified !== true) return fail(res, 403, 'Verifikasi akun Roblox dulu untuk klaim trial.', { needVerify: true })
+
+  // nx: klaim bersamaan (klik ganda / dua tab) hanya bisa berhasil sekali
+  const byName = 'trial:' + me.name, byRoblox = 'trial:rb:' + me.roblox.id
+  if (!(await db.set(byName, String(Date.now()), { nx: true }))) return fail(res, 409, 'Trial gratis sudah pernah kamu pakai.')
+  if (!(await db.set(byRoblox, me.name, { nx: true }))) {
+    await db.del(byName)
+    return fail(res, 409, 'Akun Roblox ini sudah pernah dipakai untuk klaim trial.')
+  }
+  try {
+    me.trial = Date.now()
+    await grantPremium(me, { days: TRIAL_DAYS })
+  } catch (e) {
+    me.trial = 0
+    await Promise.all([db.del(byName), db.del(byRoblox)]).catch(() => {})
+    throw e
+  }
+  await logPayment(me.name, { amount: 0, via: 'trial', days: TRIAL_DAYS }).catch(() => {})
+  await notifyPremium('🎁 Trial Premium diklaim', 0x57f287, [
+    ['Username', me.name], ['Roblox', me.roblox.name], ['Berlaku sampai', wibDate(me.premiumUntil)],
+  ])
+  res.status(200).json({ ok: true, user: publicUser(me) })
+}
+
+async function changePassword(req, res, me) {
+  const body = await readBody(req)
+  const next = String(body.next || '')
+  if (next.length < 6 || next.length > 72) return fail(res, 400, 'Password baru minimal 6 karakter (maksimal 72).')
+  if (!me.noPass && !(await passwordOk(res, me, body.current))) return
+  await setPassword(res, me, next) // perangkat lain otomatis keluar
+  res.status(200).json({ ok: true })
+}
+
+async function deleteAccount(req, res, me) {
+  if (isOwner(me)) return fail(res, 403, 'Akun owner tidak bisa dihapus dari sini.')
+  const body = await readBody(req)
+  if (!me.noPass && !(await passwordOk(res, me, body.password))) return
+  await removeUser(me)
+  await destroySession(req, res)
+  res.status(200).json({ ok: true })
+}
+
+// ---------- Lupa password: tanpa email, lewat bio Roblox (terverifikasi) atau DM Discord ----------
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+const loadUser = async (name) => { const raw = USER_RE.test(name) ? await db.get('u:' + name) : null; return raw ? JSON.parse(raw) : null }
+
+// Jawaban sengaja sama untuk akun yang ada maupun tidak, agar username tidak bisa ditebak-tebak
+async function forgot(req, res) {
+  const body = await readBody(req)
+  const name = String(body.username || '').trim().toLowerCase()
+  const method = body.method === 'discord' ? 'discord' : 'roblox'
+  const u = await loadUser(name)
+  if (u && (await db.incr('rstn:' + name, 3600)) > 10) return fail(res, 429, 'Terlalu banyak permintaan reset untuk akun ini. Coba lagi dalam 1 jam.')
+
+  if (method === 'roblox') {
+    const rb = String(body.roblox || '').trim().replace(/^@/, '').toLowerCase()
+    const code = newCode('RST')
+    if (u?.roblox?.verified === true && u.roblox.name.toLowerCase() === rb)
+      await db.set('rst:' + name, JSON.stringify({ method, code }), { ex: VERIFY_TTL })
+    else await sleep(300)
+    return res.status(200).json({ ok: true, code, ttl: VERIFY_TTL })
+  }
+  if (!botReady()) return fail(res, 503, 'Reset lewat Discord belum diaktifkan di server.')
+  if (u?.discord?.id) {
+    const code = newDigits()
+    await db.set('rst:' + name, JSON.stringify({ method, code }), { ex: DM_CODE_TTL })
+    await db.del('rsta:' + name)
+    await sendDm(u.discord.id, { content: `Kode reset password Cek Akun Roblox untuk **${name}**: **${code}**\nBerlaku 10 menit. Abaikan pesan ini jika bukan kamu yang meminta.` })
+      .catch((e) => console.error('DM reset gagal', e.message))
+  } else await sleep(300)
+  res.status(200).json({ ok: true, ttl: DM_CODE_TTL })
+}
+
+async function reset(req, res) {
+  const body = await readBody(req)
+  const name = String(body.username || '').trim().toLowerCase()
+  const pw = String(body.password || '')
+  if (pw.length < 6 || pw.length > 72) return fail(res, 400, 'Password baru minimal 6 karakter (maksimal 72).')
+  const bad = () => fail(res, 400, 'Verifikasi gagal. Periksa kode, lalu coba lagi.')
+  const raw = USER_RE.test(name) ? await db.get('rst:' + name) : null
+  const u = raw ? await loadUser(name) : null
+  if (!raw || !u) { await sleep(300); return bad() }
+  const r = JSON.parse(raw)
+
+  let ok = false
+  if (r.method === 'roblox') {
+    if (u.roblox?.verified !== true) return bad()
+    try { ok = bioHasCode(await fetchBio(u.roblox.id), r.code) } catch (e) { return fail(res, 502, 'Roblox tidak merespons. Coba lagi.') }
+    if (!ok) return fail(res, 422, 'Kode belum ditemukan di bio Roblox. Simpan bio, tunggu beberapa detik, lalu coba lagi.')
+  } else {
+    if ((await db.incr('rsta:' + name, DM_CODE_TTL)) > 5) { await db.del('rst:' + name); return fail(res, 429, 'Terlalu banyak tebakan. Minta kode baru.') }
+    const a = Buffer.from(String(body.code || '').trim()), b = Buffer.from(r.code)
+    ok = a.length === b.length && timingSafeEqual(a, b)
+    if (!ok) return bad()
+  }
+  await db.del('rst:' + name)
+  await db.del('fail:' + name)
+  await setPassword(res, u, pw)
+  res.status(200).json({ ok: true })
+}
+
+// ---------- Discord: tautkan ID (kode lewat DM bot) dan pengaturan notifikasi ----------
+async function discordStart(req, res, me) {
+  if (!botReady()) return fail(res, 503, 'Bot Discord belum diaktifkan di server.')
+  const id = String((await readBody(req)).id || '').trim()
+  if (!DISCORD_ID_RE.test(id)) return fail(res, 400, 'ID Discord berupa angka 15–25 digit (aktifkan Mode Developer, klik kanan profilmu, Salin ID).')
+  if ((await db.incr('dcn:' + me.name, 3600)) > 6) return fail(res, 429, 'Terlalu banyak percobaan. Coba lagi dalam 1 jam.')
+  const code = newDigits()
+  try { await sendDm(id, { content: `Kode verifikasi Discord untuk akun **${me.name}** di Cek Akun Roblox: **${code}**\nBerlaku 10 menit. Abaikan jika bukan kamu.` }) }
+  catch (e) {
+    console.error('DM verifikasi gagal', e.status ?? e.message)
+    return fail(res, 422, 'Bot tidak bisa mengirim DM. Pastikan kamu satu server dengan bot dan DM dari anggota server diizinkan.')
+  }
+  await db.set('dvy:' + me.name, JSON.stringify({ id, code }), { ex: DM_CODE_TTL })
+  await db.del('dvya:' + me.name)
+  res.status(200).json({ ok: true })
+}
+
+async function discordVerify(req, res, me) {
+  const raw = await db.get('dvy:' + me.name)
+  if (!raw) return fail(res, 400, 'Kode kedaluwarsa. Minta kode baru.')
+  if ((await db.incr('dvya:' + me.name, DM_CODE_TTL)) > 5) { await db.del('dvy:' + me.name); return fail(res, 429, 'Terlalu banyak tebakan. Minta kode baru.') }
+  const p = JSON.parse(raw)
+  const a = Buffer.from(String((await readBody(req)).code || '').trim()), b = Buffer.from(p.code)
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return fail(res, 400, 'Kode salah.')
+  const oldId = me.discord?.id
+  me.discord = { id: p.id, at: Date.now() }
+  await saveUser(me)
+  if (oldId && oldId !== p.id) await dropDiscordIndex(oldId, me.name)
+  await db.set('dc:' + p.id, me.name)
+  await db.del('dvy:' + me.name)
+  res.status(200).json({ ok: true, user: publicUser(me) })
+}
+
+async function discordUnlink(res, me) {
+  if (me.discord?.id) await dropDiscordIndex(me.discord.id, me.name)
+  me.discord = null
+  if (me.notify) me.notify.dm = false
+  await saveUser(me)
+  res.status(200).json({ ok: true, user: publicUser(me) })
+}
+
+// Indeks ID Discord -> username; hanya dihapus bila masih menunjuk ke akun ini
+async function dropDiscordIndex(id, name) {
+  if ((await db.get('dc:' + id)) === name) await db.del('dc:' + id)
+}
+
+// Profil /akun untuk command /akun di bot. Hanya bot (x-bot-secret) yang boleh memanggil, dan bot
+// selalu mengirim ID Discord milik orang yang menjalankan command, jadi orang hanya melihat akunnya sendiri.
+async function botProfile(req, res) {
+  if (!isBot(req)) return fail(res, 403, 'Permintaan ditolak.')
+  const id = String(req.query.discord || '')
+  if (!DISCORD_ID_RE.test(id)) return fail(res, 400, 'ID Discord tidak valid.')
+  const name = await db.get('dc:' + id)
+  const u = name ? await loadUser(name) : null
+  if (!u || u.banned || u.discord?.id !== id) return res.status(200).json({ linked: false })
+
+  // Syarat catatan stalk sama dengan di website: Roblox terverifikasi + Premium
+  let stalks = null
+  if (u.roblox?.verified === true && isPremium(u)) {
+    const { count, items } = await readStalks(u)
+    const since = Date.now() - 7 * 86400e3
+    stalks = { count, week: items.filter((x) => x.t >= since).length, latest: items.slice(0, 5) }
+  }
+  const { code, notify, ...user } = publicUser(u) // kode bayar tidak perlu dikirim ke bot
+  res.status(200).json({ linked: true, user: { ...user, notify: notify.on }, stalks })
+}
+
+const testEmbed = (me) => ({
+  embeds: [{ title: '✅ Notifikasi stalk aktif', description: `Kamu akan dapat pesan di sini setiap ada yang mengecek **${me.roblox?.name || 'akunmu'}**.`, color: 0x4d8dff, footer: { text: 'Cek Akun Roblox by Ferrsyz' } }],
+})
+
+async function setNotify(req, res, me) {
+  if (!isPremium(me)) return fail(res, 402, 'Fitur ini khusus Premium.', { locked: true, price: PRICE })
+  if (me.roblox?.verified !== true) return fail(res, 403, 'Verifikasi akun Roblox dulu untuk mengaktifkan notifikasi.', { needVerify: true })
+  const body = await readBody(req)
+  const old = me.notify || {}
+  const webhook = body.webhook == null ? old.webhook || '' : String(body.webhook).trim()
+  if (webhook && !WEBHOOK_RE.test(webhook)) return fail(res, 400, 'URL webhook Discord tidak valid. Contoh: https://discord.com/api/webhooks/123/abc…')
+  const dm = body.dm == null ? Boolean(old.dm) : body.dm === true
+  const on = body.on == null ? Boolean(old.on) : body.on === true
+  if (dm && !me.discord?.id) return fail(res, 400, 'Tautkan dan verifikasi ID Discord dulu untuk notifikasi lewat DM.')
+  if (on && !webhook && !dm) return fail(res, 400, 'Isi webhook atau aktifkan DM Discord dulu.')
+
+  // Webhook baru / tombol uji: kirim pesan contoh supaya salah isi ketahuan langsung
+  const jobs = []
+  if (webhook && (webhook !== old.webhook || body.test === true)) jobs.push(['webhook', sendWebhook(webhook, testEmbed(me))])
+  if (dm && (!old.dm || body.test === true)) jobs.push(['DM', sendDm(me.discord.id, testEmbed(me))])
+  const results = await Promise.allSettled(jobs.map((j) => j[1]))
+  const bad = results.findIndex((r) => r.status === 'rejected')
+  if (bad >= 0) return fail(res, 422, jobs[bad][0] === 'webhook'
+    ? 'Webhook tidak bisa dipakai (sudah dihapus atau URL salah). Periksa lagi.'
+    : 'Bot tidak bisa mengirim DM. Pastikan DM dari anggota server diizinkan.')
+
+  me.notify = { on, webhook, dm }
+  await saveUser(me)
+  res.status(200).json({ ok: true, user: publicUser(me) })
+}
+
+// Pemilik mengatur Premium dari /admin: header x-owner-key, body {username, mode: 'days'|'permanent'|'revoke', days}
+// mode 'lookup' hanya menampilkan status akun. (Tanpa mode, {months} lama tetap didukung.)
+async function grant(req, res) {
+  if (!process.env.OWNER_KEY) return fail(res, 503, 'OWNER_KEY belum diatur di environment.')
+  if (!ownerKeyOk(req.headers['x-owner-key'])) {
+    await new Promise((r) => setTimeout(r, 800))
+    return fail(res, 401, 'Kunci owner salah.')
+  }
+  const body = await readBody(req)
+  const name = String(body.username || '').trim().toLowerCase().replace(/^@/, '')
+  const raw = USER_RE.test(name) ? await db.get('u:' + name) : null
+  if (!raw) return fail(res, 404, 'Username login tidak ditemukan.')
+  const target = JSON.parse(raw)
+  const info = () => ({ username: target.name, premium: isPremium(target), permanent: isPermanent(target) && !isOwner(target), owner: isOwner(target), premiumUntil: target.premiumUntil || 0, roblox: target.roblox?.name || null })
+
+  const mode = body.mode || (body.months ? 'days' : '')
+  if (mode === 'lookup') return res.status(200).json({ ok: true, ...info() })
+  if (isOwner(target)) return fail(res, 400, 'Akun owner sudah Premium selamanya.')
+
+  let days = 0
+  if (mode === 'days') {
+    days = body.days != null ? Number(body.days) : Number(body.months) * 30
+    if (!Number.isFinite(days) || days < 1 || days > 36500) return fail(res, 400, 'Jumlah hari harus 1–36500.')
+    days = Math.floor(days)
+  } else if (mode !== 'permanent' && mode !== 'revoke') return fail(res, 400, 'Mode tidak dikenal.')
+
+  await grantPremium(target, { days, permanent: mode === 'permanent', revoke: mode === 'revoke' })
+  await logPayment(target.name, { amount: 0, via: 'owner', ...(mode === 'days' ? { days } : mode === 'permanent' ? { permanent: true } : { revoked: true }) }).catch(() => {})
+  res.status(200).json({ ok: true, mode, ...info() })
+}
+
+// ---------- Bot /cek dan pantau akun ----------
+const roblox = async (url) => {
+  const r = await fetch(url, { signal: AbortSignal.timeout(4000) })
+  if (!r.ok) throw new Error('Roblox HTTP ' + r.status)
+  return r.json()
+}
+
+async function botCek(req, res) {
+  if (!isBot(req)) return fail(res, 403, 'Permintaan ditolak.')
+  const discord = String(req.query.discord || ''), query = String(req.query.u || '').trim()
+  if (!DISCORD_ID_RE.test(discord) || !/^[A-Za-z0-9_]{3,20}$/.test(query)) return fail(res, 400, 'Username Roblox tidak valid.')
+  const name = await db.get('dc:' + discord)
+  const me = name ? await loadUser(name) : null
+  if (!me || me.discord?.id !== discord) return fail(res, 403, 'Discord kamu belum tertaut. Tautkan dulu di halaman /akun website.')
+  if (me.banned) return fail(res, 403, 'Akun websitemu diblokir.')
+  // Kuota tanpa verifikasi dihitung per IP, sedangkan semua pengguna bot memakai IP yang sama
+  if (!isPremium(me) && me.roblox?.verified !== true) return fail(res, 403, 'Verifikasi akun Roblox dulu di website untuk memakai /cek.')
+  const found = await findRobloxUser(query)
+  if (!found) return fail(res, 404, 'Akun Roblox tidak ditemukan.')
+  const slot = await reserve(me, found.id, req)
+  if (!slot) return fail(res, 402, 'Kuota cek gratis bulan ini sudah habis.')
+  try {
+    const count = (kind) => roblox(`https://friends.roblox.com/v1/users/${found.id}/${kind}/count`).then((d) => d.count, () => null)
+    // Sama dengan website: presence memakai token CSRF, bio dari Open Cloud
+    const presence = fetchPresence(found.id).then((d) => {
+      const p = d?.userPresences?.[0]
+      // Status disembunyikan dibaca Offline; tetap online bila lastOnline baru saja
+      if (p?.userPresenceType === 0 && Date.now() - Date.parse(p.lastOnline) < 2 * 60 * 1000) return 1
+      return p?.userPresenceType ?? null
+    }, (e) => { console.error('presence gagal', e.status ?? e.message); return null })
+    const [info, friends, followers, followings, online, head, cloud] = await Promise.all([
+      roblox(`https://users.roblox.com/v1/users/${found.id}`), count('friends'), count('followers'), count('followings'), presence,
+      roblox(`https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds=${found.id}&size=150x150&format=Png`).then((d) => d.data?.[0]?.imageUrl, () => null),
+      fetchCloudUser(found.id),
+    ])
+    await slot.commit()
+    await trackSeen({ name: info.name, displayName: info.displayName, head }).catch(() => {})
+    res.status(200).json({ id: info.id, name: info.name, displayName: info.displayName, created: info.created, banned: info.isBanned, verified: info.hasVerifiedBadge, bio: (typeof cloud?.about === 'string' && cloud.about) || info.description || '', friends, followers, followings, presence: online, head, quota: await readQuota(me, req) })
+  } catch (e) {
+    await slot.refund().catch(() => {})
+    console.error('bot cek gagal', e.message)
+    fail(res, 502, 'Gagal mengambil data Roblox. Coba lagi.')
+  }
+}
+
+// Daftar teman hanya untuk akun yang baru saja dicek (aturan sama dengan website)
+async function botFriends(req, res) {
+  if (!isBot(req)) return fail(res, 403, 'Permintaan ditolak.')
+  const discord = String(req.query.discord || ''), id = Number(req.query.id)
+  const name = DISCORD_ID_RE.test(discord) && (await db.get('dc:' + discord))
+  const me = name ? await loadUser(name) : null
+  if (!me || me.banned || me.discord?.id !== discord) return fail(res, 403, 'Akun website belum tertaut atau diblokir.')
+  if (!Number.isSafeInteger(id) || id < 1 || !(await hasOpened(me, id))) return fail(res, 403, 'Cek dulu akunnya dengan /cek.')
+  try {
+    // Sumber data sama dengan website (api/list.js): Open Cloud dulu, cadangan endpoint publik.
+    // Semua teman dikirim sekaligus; pembagian halaman dilakukan bot.
+    const pick = (u) => ({ id: u.id, name: u.name, displayName: u.displayName })
+    let friends = []
+    if (cloudReady()) friends = (await cloudFriends(id)).map(pick)
+    else {
+      // ID -1 (akun tersembunyi) dibuang karena membuat permintaan nama ditolak
+      const ids = ((await roblox(`https://friends.roblox.com/v1/users/${id}/friends`)).data || []).map((f) => f.id).filter((x) => x > 0)
+      // Endpoint teman sering tidak menyertakan nama, jadi nama diambil terpisah, 100 per permintaan
+      for (let i = 0; i < ids.length; i += 100) {
+        const r = await fetch('https://users.roblox.com/v1/users', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userIds: ids.slice(i, i + 100), excludeBannedUsers: false }), signal: AbortSignal.timeout(4000) })
+        if (!r.ok) throw new Error('Roblox HTTP ' + r.status)
+        friends.push(...(await r.json()).data.map(pick))
+      }
+    }
+    res.status(200).json({ total: friends.length, friends })
+  } catch (e) {
+    console.error('bot teman gagal', e.status ?? e.message)
+    fail(res, 502, e.friendly || 'Daftar teman tidak bisa dimuat (mungkin disembunyikan).')
+  }
+}
+
+async function watch(req, res, me) {
+  if (req.method !== 'POST') return fail(res, 405, 'Metode tidak diizinkan.')
+  if (!me) return fail(res, 401, 'Masuk dulu.')
+  const body = await readBody(req)
+  let list = me.watch || []
+  if (body.remove) list = list.filter((w) => w.id !== Number(body.remove))
+  else {
+    if (!isPremium(me)) return fail(res, 403, 'Pantau akun khusus Premium.')
+    if (!me.discord?.id) return fail(res, 400, 'Tautkan Discord dulu di tab Pengaturan supaya bisa dikirimi DM.')
+    if (list.length >= 5) return fail(res, 400, 'Maksimal 5 akun dipantau.')
+    const name = String(body.name || '').trim()
+    const found = /^[A-Za-z0-9_]{3,20}$/.test(name) && (await findRobloxUser(name))
+    if (!found) return fail(res, 404, 'Akun Roblox tidak ditemukan.')
+    if (list.some((w) => w.id === found.id)) return fail(res, 409, 'Sudah dipantau.')
+    const info = await roblox(`https://users.roblox.com/v1/users/${found.id}`)
+    list = [...list, { id: info.id, name: info.name, banned: info.isBanned }]
+  }
+  me.watch = list
+  await saveUser(me)
+  if (list.length) await db.set('watch:' + me.name, '1')
+  else await db.del('watch:' + me.name)
+  res.status(200).json({ watch: list })
+}
+
+// Dipanggil bot berkala. Tiap panggilan memeriksa 4 pengguna bergiliran.
+async function botWatch(req, res) {
+  if (!isBot(req)) return fail(res, 403, 'Permintaan ditolak.')
+  const keys = (await db.keys('watch:')).sort()
+  const at = (Number(await db.get('watchcursor')) || 0) % (keys.length || 1)
+  const batch = keys.slice(at, at + 4)
+  await db.set('watchcursor', String(at + 4 >= keys.length ? 0 : at + 4))
+  let sent = 0
+  await Promise.allSettled(batch.map(async (key) => {
+    const me = await loadUser(key.slice('watch:'.length))
+    if (!me?.watch?.length) return db.del(key)
+    if (me.banned || !isPremium(me) || !me.discord?.id) return
+    const changes = new Map()
+    await Promise.allSettled(me.watch.map(async (w) => {
+      const info = await roblox(`https://users.roblox.com/v1/users/${w.id}`)
+      const notes = []
+      if (info.name !== w.name) notes.push(`ganti nama dari **${w.name}** menjadi **${info.name}**`)
+      if (info.isBanned !== w.banned) notes.push(info.isBanned ? '**kena banned**' : '**sudah tidak banned**')
+      if (!notes.length) return
+      await sendDm(me.discord.id, { content: `🔔 Akun yang kamu pantau, \`${info.name}\`, ${notes.join(' dan ')}.\nhttps://www.roblox.com/users/${w.id}/profile` })
+      sent++
+      changes.set(w.id, { id: w.id, name: info.name, banned: info.isBanned })
+    }))
+    if (!changes.size) return
+    const fresh = await loadUser(me.name) // muat ulang supaya perubahan lain tidak tertimpa
+    fresh.watch = (fresh.watch || []).map((w) => changes.get(w.id) || w)
+    await saveUser(fresh)
+  }))
+  res.status(200).json({ ok: true, checked: batch.length, sent })
+}

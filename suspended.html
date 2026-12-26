@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Akun diblokir – Cek Akun Roblox</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/src/widgets.css" />
+  <link rel="stylesheet" href="/src/liquid.css" />
+  <link rel="icon" href="/favicon.ico" />
+</head>
+<body>
+  <main class="sus">
+    <nav><b>Akun diblokir</b><button type="button" id="out">Keluar</button></nav>
+    <h1>Akunmu diblokir</h1>
+    <p class="muted">Fitur akun tidak bisa dipakai selama diblokir. Kalau menurutmu ini keliru, ajukan banding di bawah. Balasan owner muncul di halaman ini.</p>
+    <p id="state" role="status">Memuat…</p>
+    <div class="grid" id="grid" hidden>
+      <section>
+        <h2>Banding</h2>
+        <ol id="thread"></ol>
+        <form id="reply">
+          <textarea id="text" rows="5" maxlength="1000" required aria-label="Pesan banding" placeholder="Jelaskan situasimu: siapa yang memakai akun ini dan akun lainnya, di perangkat apa, dan bukti yang mendukung."></textarea>
+          <button id="send">Kirim</button>
+        </form>
+      </section>
+      <aside>
+        <section><h2>Detail</h2><dl id="info"></dl></section>
+        <section><h2>Butuh bantuan lain?</h2><a href="/support?kategori=banding">Buka form support</a></section>
+      </aside>
+    </div>
+  </main>
+  <script type="module" src="/src/suspended.js"></script>
+</body>
+</html>

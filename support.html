@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Support – Cek Akun Roblox</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/src/widgets.css" />
+  <link rel="stylesheet" href="/src/liquid.css" />
+  <link rel="icon" href="/favicon.ico" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="theme-color" content="#dfe8ff" />
+</head>
+<body class="site">
+  <div class="topbar"><a class="tb-brand" href="/"><img src="/icon-192.png" alt="" width="36" height="36" /><b>Roblox Checker</b></a><a class="tb-acct" href="/akun"><span class="acct-label">Akun</span></a></div>
+  <main class="support">
+    <header>
+      <img src="/support-art.webp" alt="" />
+      <h1>Hubungi Kami <em>(Support)</em></h1>
+      <p>Ada pertanyaan atau kendala? Kirim lewat form ini, tim kami akan membantu.</p>
+    </header>
+    <form id="support-form">
+      <h2>Form <em>Dukungan</em></h2>
+      <p class="muted">Isi dengan jelas agar kami bisa membantu.</p>
+      <div class="pair">
+        <label>Username login *<input name="username" required minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" placeholder="Username untuk masuk ke website ini" autocomplete="username" /></label>
+        <label>Email (opsional)<input name="email" type="email" maxlength="100" placeholder="Email kamu" autocomplete="email" /></label>
+      </div>
+      <label>Kategori bantuan *
+        <select name="category" required>
+          <option value="">Pilih kategori…</option>
+          <option value="cek">Masalah pengecekan akun</option>
+          <option value="hilang">Akun tidak ditemukan</option>
+          <option value="web">Error website</option>
+          <option value="login">Masalah login</option>
+          <option value="bug">Laporan bug</option>
+          <option value="saran">Saran fitur</option>
+          <option value="lain">Lainnya</option>
+        </select>
+      </label>
+      <label>Jelaskan masalah *<textarea name="message" required minlength="10" maxlength="1000" rows="5" placeholder="Tuliskan detail masalahmu (contoh: akun tidak bisa dicek, muncul error, dll.)"></textarea></label>
+      <button id="send">Kirim pesan</button>
+      <p class="status" id="status" role="status"></p>
+      <p class="muted fine">Balasan admin muncul di bagian Tiket saya. Simpan Ticket ID-mu.</p>
+    </form>
+    <section class="history">
+      <h2>Tiket saya</h2>
+      <form id="find"><input name="id" aria-label="Ticket ID" placeholder="Punya Ticket ID? Tempel di sini" maxlength="13" required /><button>Buka</button></form>
+      <div id="tickets"><p class="muted">Belum ada tiket.</p></div>
+    </section>
+  </main>
+  <script type="module" src="/src/support.js"></script>
+  <nav class="dock" aria-label="Menu utama"><a href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M16 16l5 5"/></svg><span>Cek</span></a><a href="/#pengumuman"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3l8 5V5l-8 5zM18 9q2 3 0 6"/></svg><span>Info</span></a><a href="/support" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Bantuan</span></a><a href="https://discord.gg/NE3Pnd8Qed" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7q5-2 10 0l3 10-5 2-1-3h-4l-1 3-5-2zM9 12h.1M15 12h.1"/></svg><span>Discord</span></a><a href="/akun"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4 21q2-7 8-7t8 7"/></svg><span>Profil</span></a></nav>
+</body>
+</html>

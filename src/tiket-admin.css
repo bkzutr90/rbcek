@@ -1,0 +1,28 @@
+/* Tab Tiket dan kotak balas di /admin/user_info */
+.tk { display: flex; flex-direction: column; gap: 12px; margin-top: 14px; }
+.tk button { width: auto; padding: 8px 14px; font-size: .85rem; font-weight: 700; color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 99px; box-shadow: none; }
+.tk button:hover { border-color: var(--accent); }
+.tk .tk-filter, .tk .tk-status { display: flex; flex-wrap: wrap; gap: 8px; }
+.tk .tk-filter button.on, .tk .tk-status button.on { background: #1d55ee; border-color: #1d55ee; }
+.tk details { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.tk summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; cursor: pointer; list-style: none; }
+.tk summary::-webkit-details-marker { display: none; }
+.tk .tk-title { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.tk small { color: var(--muted); font-size: .78rem; }
+.tk .tk-badge { flex: none; padding: 3px 10px; font-size: .75rem; font-weight: 700; border: 1px solid; border-radius: 99px; }
+.tk .tk-badge.Pending { color: #ffb866; }
+.tk .tk-badge.Processing { color: #6fb0ff; }
+.tk .tk-badge.Resolved { color: #6ee7a8; }
+.tk .tk-meta { margin: 0; padding: 10px 16px; color: var(--muted); font-size: .8rem; border-block: 1px solid var(--line); overflow-wrap: anywhere; }
+.tk .tk-thread { display: flex; flex-direction: column; gap: 10px; max-height: 340px; overflow-y: auto; padding: 16px; }
+.tk .tk-msg { align-self: flex-start; max-width: 80%; padding: 10px 14px; background: #101c45; border-radius: 14px 14px 14px 4px; }
+.tk .tk-msg.owner { align-self: flex-end; background: #1d55ee; border-radius: 14px 14px 4px 14px; }
+.tk .tk-msg.owner small { color: #d5e2ff; }
+.tk .tk-msg p { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tk .tk-reply { padding: 0 16px 14px; }
+.tk .tk-reply textarea { width: 100%; padding: 12px; font: inherit; color: var(--ink); background: #0a1230; border: 1px solid var(--line); border-radius: 10px; resize: vertical; }
+.tk .tk-reply > div { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 8px; }
+.tk .tk-reply .tk-send { background: #1d55ee; border-color: #1d55ee; }
+.tk .tk-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; padding: 12px 16px; border-top: 1px solid var(--line); }
+.tk .tk-foot .tk-del { color: #ff8f8f; border-color: #7a2633; }
+dialog .tk .tk-reply { padding-inline: 0; }

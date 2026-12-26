@@ -1,0 +1,60 @@
+/* Khusus halaman utama (body.home). Gaya bersama ada di site.css. */
+
+.home main { max-width: 1200px; padding-top: 0; }
+.home .hero { position: relative; min-height: 420px; padding-top: 40px; text-align: left; }
+.home .hero > :not(.hero-art) { position: relative; z-index: 1; max-width: 560px; }
+.home .hero-art { position: absolute; right: -20px; bottom: -8px; width: min(68%, 820px); max-height: none; margin: 0; pointer-events: none; }
+.pill-cta { display: inline-block; padding: 7px 16px; font-weight: 700; font-size: .9rem; background: #0f2a6e; border: 1px solid var(--accent); border-radius: 99px; }
+.home h1 { margin: 16px 0; max-width: 560px; font: 800 clamp(2.6rem, 7vw, 4.6rem)/1 Onest, system-ui, sans-serif; text-transform: none; letter-spacing: -.035em; filter: none; }
+.home h1 em { display: block; font-style: italic; color: #2b95ff; }
+.lead { font-size: 1.1rem; color: #c3cdec; max-width: 480px !important; }
+.ticks { display: flex; flex-wrap: wrap; gap: 10px 22px; margin-top: 18px; list-style: none; font-size: .92rem; font-weight: 500; }
+.ticks li::before { content: "✓"; display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 8px; border-radius: 50%; background: #1f7cff; font-size: .8rem; }
+
+.home form { position: relative; z-index: 2; max-width: 1040px; margin: 0 auto 16px; padding: 16px; gap: 14px; }
+.field { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 0; padding-left: 18px; background: #0b1330; border: 1px solid var(--line); border-radius: 12px; }
+.field:focus-within { border-color: var(--accent); }
+.home .field input { background: none; border: 0; padding-left: 6px; }
+.home .field input:focus-visible { outline: none; }
+.home form svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.home form button { display: flex; align-items: center; justify-content: center; gap: 10px; padding-inline: 44px; }
+
+.box-info { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+.announce { margin: 20px 0 14px; padding: 18px 20px; background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 14px; scroll-margin-top: 80px; }
+.announce h2 { font-size: 1.15rem; margin-bottom: 6px; }
+.announce ol { list-style: none; padding: 0; counter-reset: info; }
+.announce li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 0; counter-increment: info; }
+.announce li + li { border-top: 1px solid var(--line); }
+.announce li::before { content: counter(info); display: grid; place-items: center; width: 30px; height: 30px; flex: none; font-weight: 800; background: #0f2a6e; border: 1px solid var(--accent); border-radius: 50%; }
+.announce div { display: flex; flex: 1; flex-direction: column; min-width: 200px; line-height: 1.4; }
+.announce span { color: var(--muted); font-size: .86rem; }
+.announce a { padding: 9px 18px; font-weight: 700; font-size: .88rem; color: #fff; text-decoration: none; background: #5865f2; border-radius: 10px; }
+.announce a:hover { filter: brightness(1.12); }
+.home .teaser { max-width: none; margin-bottom: 14px; }
+.bottom { display: grid; grid-template-columns: 1fr auto; gap: 14px; align-items: stretch; }
+.box-info { padding: 16px 18px; }
+.bottom h2 { font-size: 1rem; margin-bottom: 4px; }
+.bottom p { font-size: .84rem; color: var(--muted); }
+.bottom .sign { align-self: center; justify-self: center; font: 700 2.2rem Kalam, cursive; color: #fff; rotate: -5deg; border-bottom: 4px solid #2b95ff; line-height: 1.2; white-space: nowrap; }
+
+@media (max-width: 900px) {
+  .bottom { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .home main { padding: 0 12px 20px; }
+  .home .hero { min-height: 0; padding-top: 0; }
+  .home .hero-art { position: static; display: block; width: calc(100% + 24px); max-width: none; max-height: none; margin: 0 -12px -20px; }
+  .home h1 { font-size: clamp(2.2rem, 11vw, 3rem); margin: 10px 0; }
+  .lead { font-size: .95rem; }
+  .ticks { gap: 8px 14px; font-size: .82rem; margin: 12px 0 16px; }
+  .home form { flex-direction: column; padding: 10px; gap: 8px; }
+  .field { flex: none; }
+}
+
+/* haluskan tepi ilustrasi */
+@media (min-width: 641px) {
+  .home .hero-art { width: min(66%, 800px); -webkit-mask-image: linear-gradient(90deg, transparent, #000 28%, #000 82%, transparent), linear-gradient(transparent, #000 16%, #000 85%, transparent); mask-image: linear-gradient(90deg, transparent, #000 28%, #000 82%, transparent), linear-gradient(transparent, #000 16%, #000 85%, transparent); -webkit-mask-composite: source-in; mask-composite: intersect; }
+}
+@media (max-width: 640px) {
+  .home .hero-art { -webkit-mask-image: linear-gradient(transparent, #000 18%, #000 80%, transparent); mask-image: linear-gradient(transparent, #000 18%, #000 80%, transparent); }
+}

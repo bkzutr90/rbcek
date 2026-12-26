@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>Cek Akun Roblox by Ferrsyz</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/src/widgets.css" />
+  <link rel="stylesheet" href="/src/liquid.css" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="/icon-192.png" />
+  <meta name="theme-color" content="#dfe8ff" />
+  <script src="/pwa.js" defer></script>
+  <link rel="icon" href="/favicon.ico" />
+</head>
+<body class="home site">
+  <div class="topbar"><a class="tb-brand" href="/"><img src="/icon-192.png" alt="" width="36" height="36" /><b>Roblox Checker</b></a><span class="server" id="server" role="status"><i></i>Memeriksa server</span><a class="tb-acct" href="/akun"><span class="acct-label">Akun</span></a></div>
+  <main>
+    <header class="hero">
+      <img class="hero-art" src="/hero.webp" alt="" />
+      <p class="pill-cta">⚡ Cek akun Roblox sekarang!</p>
+      <h1>Roblox Account <em>Checker</em></h1>
+      <p class="lead">Cek informasi akun Roblox dengan cepat dan mudah, hasilnya dalam hitungan detik.</p>
+      <ul class="ticks"><li>Real-time</li><li>Gratis</li><li>Mudah dipakai</li></ul>
+    </header>
+    <form id="form">
+      <label class="field"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></svg><input id="username" aria-label="Username, ID, atau link profil Roblox" placeholder="Masukkan username Roblox…" autocomplete="off" spellcheck="false" maxlength="200" required /></label>
+      <button><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 5 5"/></svg>Cek sekarang</button>
+    </form>
+    <p class="quota muted" id="quota" role="status" hidden></p>
+    <section id="result"></section>
+    <section class="announce" id="pengumuman" aria-labelledby="announce-title">
+      <h2 id="announce-title">📢 Pengumuman</h2>
+      <ol>
+        <li><div><strong>Dilarang membuat akun alt</strong><span>Satu orang cukup pakai satu akun. Jangan membuat akun tambahan.</span></div></li>
+        <li><div><strong>Kode redeem Premium gratis</strong><span>Join server Discord kami untuk dapat info kodenya.</span></div><a href="https://discord.gg/NE3Pnd8Qed" target="_blank" rel="noopener">Join Discord</a></li>
+      </ol>
+    </section>
+    <a class="teaser" href="/akun">
+      <span class="teaser-badge">BARU</span>
+      <span class="teaser-body">
+        <strong>Siapa yang men-stalk akunmu? 👀</strong>
+        <span id="teaser-text">Lihat berapa kali akun Robloxmu dicek, kapan, dari kota mana, dan pakai perangkat apa.</span>
+      </span>
+      <span class="teaser-go" aria-hidden="true">›</span>
+    </a>
+    <div class="bottom">
+      <p class="sign">by Ferrsyz</p>
+    </div>
+    <footer class="muted"><span>© 2026 Roblox Checker by Ferrsyz</span><a href="/privasi">Privasi &amp; FAQ</a></footer>
+  </main>
+  <dialog class="popup" id="news-popup" aria-labelledby="news-title">
+    <button class="popup-x" type="button" data-close aria-label="Tutup">×</button>
+    <h2 id="news-title">Kebijakan baru Roblox</h2>
+    <p class="muted">Sekarang cek akun perlu login. Gratis 3x per bulan, plus 4x setelah verifikasi akun Roblox, total 7x. Bisa juga cek lewat bot Discord dengan /cek, setelah Discord tertaut di halaman Akun (khusus Premium atau Roblox terverifikasi).</p>
+    <div class="popup-opts">
+      <button class="popup-opt popup-main" type="button" data-close autofocus>Mengerti</button>
+    </div>
+    <label class="dc-skip"><input type="checkbox" id="news-skip" /> Jangan tampilkan lagi hari ini</label>
+  </dialog>
+  <dialog class="popup" id="login-popup" aria-labelledby="login-title">
+    <button class="popup-x" type="button" data-close aria-label="Tutup">×</button>
+    <h2 id="login-title">Masuk untuk mengecek</h2>
+    <p class="muted">Cek akun perlu login. Akun gratis mendapat 3x cek setiap bulan, plus 4x lagi setelah verifikasi akun Roblox.</p>
+    <div class="popup-opts">
+      <a class="popup-opt popup-main" autofocus href="/akun">Masuk</a>
+      <a class="popup-opt" href="/akun?mode=daftar">Daftar gratis</a>
+    </div>
+  </dialog>
+  <dialog class="popup" id="verify-popup" aria-labelledby="verify-title">
+    <button class="popup-x" type="button" data-close aria-label="Tutup">×</button>
+    <h2 id="verify-title">Dapatkan 4x cek lagi</h2>
+    <p class="muted">Cek tanpa verifikasi bulan ini sudah habis. Verifikasi akun Roblox sekali saja (tempel kode di bio) untuk menambah jatah jadi 7x per bulan.</p>
+    <div class="popup-opts">
+      <a class="popup-opt popup-main" autofocus href="/akun#atur">Verifikasi sekarang</a>
+      <a class="popup-opt" href="/akun#premium">Berlangganan Premium</a>
+    </div>
+  </dialog>
+  <dialog class="popup" id="quota-popup" aria-labelledby="quota-title">
+    <button class="popup-x" type="button" data-close aria-label="Tutup">×</button>
+    <h2 id="quota-title">Kuota bulan ini habis</h2>
+    <p class="muted">7x cek gratis sudah terpakai. Kuota terisi lagi tanggal 1, atau berlangganan Premium untuk cek tanpa batas.</p>
+    <div class="popup-opts">
+      <a class="popup-opt popup-main" autofocus href="/akun#premium">Berlangganan Premium</a>
+      <button class="popup-opt" type="button" data-close>Nanti saja</button>
+    </div>
+  </dialog>
+  <script type="module" src="/src/main.js"></script>
+  <script src="/tiket-badge.js" defer></script>
+  <nav class="dock" aria-label="Menu utama"><a href="/" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M16 16l5 5"/></svg><span>Cek</span></a><a href="/#pengumuman"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3l8 5V5l-8 5zM18 9q2 3 0 6"/></svg><span>Info</span></a><a href="/support"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Bantuan</span></a><a href="https://discord.gg/NE3Pnd8Qed" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7q5-2 10 0l3 10-5 2-1-3h-4l-1 3-5-2zM9 12h.1M15 12h.1"/></svg><span>Discord</span></a><a href="/akun"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4 21q2-7 8-7t8 7"/></svg><span>Profil</span></a></nav>
+</body>
+</html>

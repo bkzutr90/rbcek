@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Statistik Owner</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/src/widgets.css" />
+  <link rel="stylesheet" href="/src/liquid.css" />
+  <link rel="icon" href="/favicon.ico" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="/icon-192.png" />
+  <meta name="theme-color" content="#dfe8ff" />
+  <script src="/pwa.js" defer></script>
+</head>
+<body class="site">
+  <div class="topbar"><a class="tb-brand" href="/"><img src="/icon-192.png" alt="" width="36" height="36" /><b>Roblox Checker</b></a><a class="tb-acct" href="/akun"><span class="acct-label">Akun</span></a></div>
+  <aside class="side"><b>Cek Akun Roblox</b><nav><a href="#atas" aria-current="page">Dashboard</a><a href="/admin/user_info">Manajemen user</a><a href="#grafik">Grafik</a><a href="#top">Leaderboard</a><a href="#log">Laporan</a><a href="/">Keluar ke situs</a></nav></aside>
+  <main class="admin">
+    <h1>Statistik <em>owner</em></h1>
+    <p class="muted">Kunjungan, alamat IP, dan lokasi pengunjung situs.</p>
+    <form id="login">
+      <input id="key" type="password" aria-label="Kunci owner" placeholder="Masukkan kunci owner…" autocomplete="current-password" required />
+      <button>Masuk</button>
+    </form>
+    <section id="dash" hidden></section>
+  </main>
+  <script type="module" src="/src/admin.js"></script>
+</body>
+</html>

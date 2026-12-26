@@ -1,0 +1,84 @@
+/* Liquid Glass */
+:root{color-scheme:dark;--bg:#0a0f24;--ink:#f6f8ff;--muted:#b7c0e0;--accent:#7cc4ff;--line:#ffffff24;--panel:#ffffff12;
+--glass:linear-gradient(135deg,#ffffff24,#ffffff0a 45%,#ffffff14);--blur:blur(26px) saturate(190%);
+--edge:inset 0 1px 0 #ffffff66,inset 0 -1px 0 #ffffff1f,0 18px 50px #00000045}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;background:var(--bg)}
+body::before{content:"";position:fixed;inset:-10%;z-index:-1;background:radial-gradient(circle at 15% 20%,#2f6bff 0,transparent 32%),radial-gradient(circle at 85% 15%,#b44cff 0,transparent 28%),radial-gradient(circle at 70% 85%,#00b8a9 0,transparent 32%),radial-gradient(circle at 10% 90%,#ff5d8f88 0,transparent 26%),var(--bg)}
+a{color:var(--accent)}img{max-width:100%}h1,h2,h3{line-height:1.12;letter-spacing:-.02em;margin:0 0 10px}h1{font-size:clamp(2rem,5vw,3.2rem)}em{font-style:normal}
+.muted{color:var(--muted)}.fine{font-size:.82rem}
+/* material kaca */
+.tb-brand,.tb-right,.tb-links,.side nav,.col-cari,.box,.panel,.info,.stage,.card,.kpi,.auth-card,.hero-card,.announce li,.teaser,dialog,.ipd,.day,#login,.hero{background:var(--glass);border:1px solid var(--line);box-shadow:var(--edge);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border-radius:28px}
+button,input,select,textarea{font:inherit;color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:12px 18px;background:var(--panel);box-shadow:inset 0 1px 0 #ffffff40;min-width:0}
+textarea{border-radius:20px}option{background:#17204a}
+button,.popup-opt,.paybtn{cursor:pointer;font-weight:700;text-align:center;text-decoration:none}
+button:active{scale:.96}button:disabled{opacity:.5;cursor:wait}
+#form button,.primary,.popup-main,.paybtn,#login button,[aria-pressed=true]{background:linear-gradient(#fffffff2,#dceaff);color:#0b1640}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+/* topbar: dua kapsul terpisah + dock bawah */
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:10px;max-width:1160px;margin:0 auto;padding:14px}
+.tb-brand,.tb-right{display:flex;align-items:center;gap:10px;padding:6px 14px 6px 6px;color:var(--ink);text-decoration:none;border-radius:999px}
+.tb-brand img{width:38px;height:38px;border-radius:50%}.tb-brand small,.server{display:none}.tb-brand i{font-style:normal}
+.tb-right{padding:6px}.tb-acct{padding:7px 18px;border-radius:999px;background:#fff;color:#0b1640;font-weight:800;text-decoration:none}
+.tb-links,.side nav{position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));translate:-50% 0;z-index:20;display:flex;gap:2px;padding:6px;border-radius:999px;width:max-content;max-width:calc(100vw - 20px);overflow-x:auto}
+.tb-links a,.side nav a,.side nav button{padding:10px 14px;border:0;border-radius:999px;color:var(--ink);text-decoration:none;font-size:.85rem;font-weight:700;white-space:nowrap;box-shadow:none}
+.side nav a,.side nav button:not([aria-pressed=true]){background:none}
+.tb-links a[aria-current],.side a[aria-current]{background:#ffffff30;box-shadow:inset 0 1px 0 #ffffff80}
+main{max-width:1160px;margin:0 auto;padding:10px 14px 110px}
+footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin-top:28px;font-size:.85rem;grid-column:1/-1}
+/* beranda: panel cari di kiri, hasil di kanan */
+.home main{display:grid;gap:18px;align-items:start}
+.col-cari{padding:28px 22px}.col-isi{min-width:0;display:grid;gap:18px}.lead{color:var(--muted)}
+#form{display:grid;gap:10px;margin:20px 0 0}.field{display:flex;align-items:center}.field svg,#form button svg{display:none}.field input{flex:1}
+.announce h2{font-size:1.2rem}.announce ol{list-style:none;margin:0;padding:0;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.announce li{padding:20px;display:flex;flex-direction:column;justify-content:space-between;gap:14px}.announce li span{display:block;color:var(--muted)}
+.teaser{display:flex;gap:14px;align-items:center;padding:20px;color:var(--ink);text-decoration:none}.teaser-body{flex:1;display:grid}.teaser-badge,.teaser-go{font-weight:800;color:var(--accent)}
+#result{display:grid;gap:14px}#result:empty{display:none}
+.stage,.info{padding:20px;min-width:0}.stage{display:grid;place-items:center}.stage img{max-height:300px}
+.grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+.card{display:flex;gap:10px;align-items:center;padding:10px;border-radius:20px;color:var(--ink);text-decoration:none;text-align:left;overflow-wrap:anywhere}
+.card img,.card i{width:48px;height:48px;border-radius:14px}.card span{display:flex;flex-direction:column;min-width:0}
+.stats,.tabs,.actions,.tutor-tabs,.utabs,.row-actions,.filters,.inline-row,.bar-head nav{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.facts>div{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}.facts dd{margin:0;text-align:right;overflow-wrap:anywhere}
+/* profil: kartu identitas vertikal + konten */
+.acct>header{text-align:center}.dash .acct>header,.auth .acct>header,.auth .topbar,.side-brand,.side-status{display:none}
+.dash-main{display:flex;flex-direction:column;gap:14px;min-width:0}.dash-main>*{min-width:0}
+.hero-card{display:flex;flex-direction:column;align-items:center;text-align:center;padding:28px 18px;border-radius:40px}
+.ava{width:150px;height:150px;border-radius:44px;overflow:hidden;background:var(--panel);box-shadow:var(--edge)}.ava img{width:100%;height:100%;object-fit:cover}
+.who{margin:14px 0;overflow-wrap:anywhere}.joined{display:grid;width:100%;padding:12px;border-radius:22px;background:var(--panel)}
+.dash-main .tabs{margin:0;padding:5px;flex-wrap:nowrap;overflow-x:auto;border-radius:999px;background:var(--panel)}.tabs button{flex:1;white-space:nowrap}
+.box,.panel{padding:20px;margin-bottom:12px;min-width:0}
+.kpi3,.kpis,.kpis4{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:12px}
+.kpi3{grid-template-columns:repeat(3,1fr)}.stat{display:flex;flex-direction:column;align-items:center;text-align:center;padding:14px 6px}.stat strong{font-size:1.7rem}
+.cols{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.badges{display:flex;flex-wrap:wrap;gap:12px}.badges figure{width:80px;margin:0;text-align:center;font-size:.75rem}.badges img{width:64px;height:64px;border-radius:50%}
+.acct-row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
+.auth #app{max-width:440px;margin:4vh auto}.welcome{text-align:center}.welcome img,.welcome ul{display:none}
+.auth-card{padding:28px 22px;text-align:center;border-radius:40px}.auth-card form,.voucher-form{display:grid;gap:10px}
+.field label{display:grid}.linkbtn{background:none;border:0;box-shadow:none;color:var(--accent)}.danger,.danger-text{color:#ff9aa8}.inline{display:flex;gap:8px}
+.codebox{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.codebox code{padding:8px 14px;border-radius:14px;background:var(--panel)}
+.locked{position:relative;overflow:hidden;border-radius:22px}.veil{position:absolute;inset:0;display:grid;place-content:center;text-align:center;background:#0a0f24b3;backdrop-filter:blur(8px)}
+/* dialog, tabel, detail IP */
+dialog{color:var(--ink);padding:26px;width:min(440px,calc(100vw - 28px));background:#1b2450d9}dialog::backdrop{background:#05081a99;backdrop-filter:blur(6px)}
+.popup-x{float:right;padding:4px 12px}.popup-opts{display:grid;gap:8px;margin:14px 0}.popup-opt{display:block;padding:12px;border-radius:999px;border:1px solid var(--line)}a.popup-opt:not(.popup-main){color:var(--ink)}
+.table-wrap,.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse}th,td{padding:10px;text-align:left;border-bottom:1px solid var(--line)}
+.ipd{padding:18px}.ipd-head,.bar-head,.dlg-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.ipd-body{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.ipd-rows div{display:grid;grid-template-columns:96px 1fr;gap:8px;padding:6px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.ipd-map{width:100%;height:220px;border-radius:18px}
+/* admin: bento */
+.admin #login{display:grid;gap:12px;max-width:420px;margin:30px auto;padding:26px}
+body.in .admin>h1,body.in .admin>p.muted,.side>b{display:none}body:not(.in) .side{display:none}
+.hero{padding:26px;margin-bottom:12px}.kpi{padding:18px;display:grid;margin:0}.kpi strong{font-size:2rem}.spark polyline{fill:none;stroke:var(--accent);stroke-width:2}
+.kpis4>.kpi:first-child{grid-column:span 2;grid-row:span 2;align-content:center}.kpis4>:first-child strong{font-size:3.6rem}
+svg.chart{width:100%}.chart .bar,.k-bar{fill:#ffffff66;background:#ffffff66}.chart .bar:hover,.chart .peak,.k-line{fill:var(--accent);background:var(--accent)}
+.ring{width:110px;aspect-ratio:1;margin:8px auto;border:9px solid #43e39b;border-radius:50%;display:grid;place-content:center;text-align:center}.ring.warn{border-color:#ffbd4a}
+.quicks{display:grid;grid-template-columns:1fr 1fr;gap:8px}.quick{padding:16px;border-radius:20px;background:var(--panel);color:var(--ink);text-decoration:none;text-align:center}
+.day{padding:12px 18px;margin-top:8px;border-radius:22px}.day summary{display:flex;justify-content:space-between;cursor:pointer}
+.history-filters{display:grid;grid-template-columns:repeat(3,minmax(0,180px));gap:8px;margin-bottom:14px}
+@media(min-width:900px){
+.home main{grid-template-columns:380px minmax(0,1fr)}.col-cari{position:sticky;top:14px}
+#result{grid-template-columns:280px minmax(0,1fr)}#result>:only-child{grid-column:1/-1}
+.dash-main{display:grid;grid-template-columns:290px minmax(0,1fr);column-gap:18px;row-gap:0;align-items:start}
+.dash-main>*{grid-column:2;margin-bottom:14px}.dash-main>:first-child{grid-column:1;grid-row:1/span 12;position:sticky;top:14px}
+.cols.wide{grid-template-columns:2fr 1fr}.cols.three{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:520px){.tb-links a,.side nav a,.side nav button{padding:10px}.kpis4>.kpi:first-child{grid-row:auto}}
+@supports not (backdrop-filter:blur(1px)){dialog,.tb-links,.side nav{background:#1b2450}}

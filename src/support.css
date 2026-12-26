@@ -1,0 +1,52 @@
+/* Halaman /support */
+.site main.support { display: grid; grid-template-columns: 2fr 3fr; gap: 24px; align-items: center; max-width: 1100px; }
+.support header { text-align: center; }
+.support header img { width: 100%; border-radius: 14px; -webkit-mask-image: radial-gradient(closest-side, #000 72%, transparent); mask-image: radial-gradient(closest-side, #000 72%, transparent); }
+.support h1 { font: italic 800 clamp(2rem, 4vw, 2.8rem)/1.1 Onest, system-ui, sans-serif; text-transform: none; letter-spacing: -.02em; filter: none; }
+.support h1 em, .support h2 em { font-style: inherit; color: #2b95ff; }
+.support h1 em { display: block; }
+.support .sign { margin-top: 8px; font: 700 1.6rem Kalam, cursive; rotate: -5deg; }
+.support form { display: flex; flex-direction: column; gap: 14px; max-width: none; margin: 0; padding: 24px; background: var(--panel); border: 1px solid var(--accent); border-radius: 16px; }
+.support label { display: flex; flex-direction: column; gap: 6px; min-width: 0; font-weight: 700; font-size: .9rem; text-align: left; }
+.support input, .support select, .support textarea { width: 100%; flex: none; font: 400 .95rem Onest, system-ui, sans-serif; color: var(--ink); background: #0a1230; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.support textarea { resize: vertical; }
+.support :is(input, select, textarea):focus-visible { border-color: var(--accent); outline: 2px solid var(--accent); }
+.support .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.support button { font-weight: 700; color: #fff; background: linear-gradient(180deg, #3d86ff, #1442e0); }
+.support .notice { padding: 10px 12px; border: 1px solid #f59e0b; border-radius: 10px; }
+.support .status { min-height: 1.4em; color: #ff8f8f; }
+.support .status[data-ok="1"] { color: #6ee7a8; }
+@media (max-width: 760px) {
+  .site main.support { grid-template-columns: 1fr; }
+  .support header img { max-width: 320px; }
+  .support .pair { grid-template-columns: 1fr; }
+  .support form { padding: 16px; }
+}
+.support .history { grid-column: 1 / -1; padding: 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+.support .history form { flex-direction: row; margin: 10px 0; padding: 0; background: none; border: 0; }
+.support .history details { margin-top: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; overflow-wrap: anywhere; }
+.support .history details form { flex-direction: column; }
+.support .history summary { cursor: pointer; }
+.support .history summary span, .support .history summary small { margin-left: 10px; }
+.support .history p { margin-top: 8px; white-space: pre-wrap; }
+.support .history p.owner { color: #8fc2ff; }
+.support .badge, .support .new { padding: 2px 9px; border: 1px solid; border-radius: 99px; font-size: .75rem; }
+.support .badge.Pending { color: #ffb866; }
+.support .badge.Processing { color: #6fb0ff; }
+.support .badge.Resolved { color: #6ee7a8; }
+.support .new { color: #ff8f8f; }
+/* Baris cari tiket: input mengisi sisa ruang, tombol tetap di dalam kotak */
+.support .history #find { display: flex; flex-direction: row; gap: 10px; max-width: none; margin: 10px 0; box-shadow: none; }
+.support .history #find input { flex: 1; width: auto; min-width: 0; }
+.support .history #find button { flex: none; width: auto; padding: 12px 22px; }
+.support button.copy, .support .history #tickets button.copy { width: auto; margin-left: 8px; padding: 4px 10px; font-size: .78rem; background: transparent; border: 1px solid var(--line); border-radius: 99px; box-shadow: none; }
+
+/* HP: kolom tidak boleh lebih lebar dari layar */
+.site main.support { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); width: 100%; }
+.support > * { min-width: 0; width: 100%; }
+.support header h1, .support header p { text-align: center; }
+.support header p { overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .site main.support { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 16px 12px 28px; }
+  .support header img { display: block; max-width: 260px; margin: 0 auto; }
+}

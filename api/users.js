@@ -1,0 +1,179 @@
+// Kelola pengguna terdaftar (halaman /admin/user_info). Semua permintaan wajib header x-owner-key.
+import { randomBytes, timingSafeEqual } from 'node:crypto'
+import { guard } from './_guard.js'
+import { db, dbReady } from './_db.js'
+import { USER_RE, readBody, saveUser, hashPassword, grantPremium, logPayment, removeUser, addAppeal, appealMsgs, isOwner, isPremium, isPermanent } from './_auth.js'
+
+import { STATUSES, CATEGORIES, getTicket, saveTicket, allTickets, tellUser } from './_tiket.js'
+
+const fail = (res, code, error) => res.status(code).json({ error })
+const parse = (v) => { try { return JSON.parse(v) } catch { return null } }
+const list = async (key) => (await db.range(key, 50)).map(parse).filter(Boolean)
+
+function keyOk(sent) {
+  const a = Buffer.from(String(sent || '')), b = Buffer.from(process.env.OWNER_KEY)
+  return a.length === b.length && timingSafeEqual(a, b)
+}
+
+// Hanya kolom yang aman: hash password, kode bayar rahasia sesi, dan URL webhook tidak pernah dikirim
+const view = (u) => ({
+  name: u.name,
+  created: u.created || 0,
+  owner: isOwner(u),
+  banned: Boolean(u.banned),
+  altOf: u.banned ? u.altOf || '' : '',
+  banReason: u.banned ? u.banReason || '' : '',
+  appeal: u.banned && u.appeal ? { ...u.appeal, msgs: appealMsgs(u) } : null,
+  premium: isPremium(u),
+  permanent: isOwner(u) || isPermanent(u),
+  premiumUntil: u.premiumUntil || 0,
+  trial: u.trial || 0,
+  roblox: u.roblox ? { name: u.roblox.name, id: u.roblox.id, verified: u.roblox.verified === true } : null,
+  discord: u.discord?.id || null,
+  notify: Boolean(u.notify?.on),
+  code: 'RBC-' + u.code,
+})
+
+const usedCount = async (code) => Number(await db.get('vcount:' + code)) || ((await db.get('vused:' + code)) ? 1 : 0)
+
+async function vouchers() {
+  const rows = (await db.mget(await db.keys('voucher:'))).map(parse).filter(Boolean)
+  return Promise.all(rows.map(async (v) => ({ ...v, max: v.max || 1, used: await usedCount(v.code) })))
+}
+
+export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'no-store')
+  if (req.method !== 'GET' && req.method !== 'POST') return fail(res, 405, 'Metode tidak diizinkan.')
+  if (!(await guard(req, res, { name: 'users', limit: 60, token: false }))) return
+  if (!process.env.OWNER_KEY) return fail(res, 503, 'OWNER_KEY belum diatur di environment.')
+  if (!keyOk(req.headers['x-owner-key'])) {
+    await new Promise((r) => setTimeout(r, 800))
+    return fail(res, 401, 'Kunci owner salah.')
+  }
+  if (!dbReady()) return fail(res, 503, 'Database (Redis) belum diatur di server.')
+
+  try {
+    if (req.method === 'POST') return await act(req, res)
+
+    const one = String(req.query.user || '')
+    if (one) {
+      const u = USER_RE.test(one) ? parse(await db.get('u:' + one)) : null
+      if (!u) return fail(res, 404, 'Akun tidak ditemukan.')
+      const checks = u.roblox ? Number(await db.get('stalkn:' + u.roblox.name.toLowerCase())) || 0 : 0
+      return res.status(200).json({ user: view(u), payments: await list('pays:' + u.name), checks })
+    }
+    const rows = await db.mget(await db.keys('u:'))
+    res.status(200).json({ users: rows.map(parse).filter(Boolean).map(view), unmatched: await list('pay:unmatched'), log: await list('adminlog'), vouchers: await vouchers(), tickets: (await allTickets()).map((t) => ({ ...t, category: CATEGORIES[t.category] || t.category })) })
+  } catch (e) {
+    console.error('users gagal', e.message)
+    fail(res, 500, 'Terjadi kesalahan di server. Coba lagi.')
+  }
+}
+
+async function act(req, res) {
+  const body = await readBody(req)
+  if (String(body.action).startsWith('ticket-')) {
+    const t = await getTicket(String(body.id || ''))
+    if (!t) return fail(res, 404, 'Tiket tidak ditemukan.')
+    if (body.action === 'ticket-delete') await db.del('ticket:' + t.id)
+    else if (body.action === 'ticket-status' && STATUSES.includes(body.status)) {
+      t.status = body.status
+      await saveTicket(t)
+    } else if (body.action === 'ticket-reply' && String(body.text || '').trim()) {
+      t.msgs.push({ from: 'owner', text: String(body.text).trim().slice(0, 1000), t: Date.now() })
+      if (t.status === 'Pending') t.status = 'Processing'
+      await saveTicket(t)
+      await tellUser(req, t)
+    } else return fail(res, 400, 'Aksi tiket tidak valid.')
+    return res.status(200).json({ ok: true })
+  }
+  if (body.action === 'voucher-edit' || body.action === 'voucher-delete') {
+    const code = String(body.code || '')
+    const v = /^[A-Z0-9-]{6,20}$/.test(code) && parse(await db.get('voucher:' + code))
+    if (!v) return fail(res, 404, 'Kode tidak ditemukan.')
+    let note = ''
+    if (body.action === 'voucher-delete') await db.del('voucher:' + code)
+    else {
+      const days = Math.floor(Number(body.days)), valid = Math.floor(Number(body.valid))
+      if (!(days >= 1 && days <= 365 && valid >= 1 && valid <= 365)) return fail(res, 400, 'Hari Premium dan masa berlaku harus 1–365.')
+      const max = Math.floor(Number(body.max)), used = await usedCount(code)
+      if (!(max >= Math.max(1, used) && max <= 10000)) return fail(res, 400, `Kuota harus ${Math.max(1, used)}–10000.`)
+      await db.set('voucher:' + code, JSON.stringify({ code, days, max, exp: Date.now() + valid * 86400e3 }), { ex: valid * 86400 })
+      note = `${days} hari, kuota ${max}, berlaku ${valid} hari`
+    }
+    await db.push('adminlog', JSON.stringify({ t: Date.now(), action: body.action, target: code, note }), 50, 365 * 86400).catch(() => {})
+    return res.status(200).json({ ok: true })
+  }
+  if (body.action === 'voucher') {
+    const max = Math.floor(Number(body.max))
+    if (!(max >= 1 && max <= 10000)) return fail(res, 400, 'Kuota harus 1–10000.')
+    const days = Math.floor(Number(body.days)), valid = Math.floor(Number(body.valid))
+    if (!(days >= 1 && days <= 365 && valid >= 1 && valid <= 365)) return fail(res, 400, 'Hari Premium dan masa berlaku harus 1–365.')
+    const custom = String(body.code || '').trim().toUpperCase()
+    if (custom && !/^[A-Z0-9-]{6,20}$/.test(custom)) return fail(res, 400, 'Kode custom 6–20 karakter: huruf, angka, atau tanda hubung.')
+    const code = custom || 'VC-' + randomBytes(6).toString('hex').toUpperCase()
+    // Nama kode yang pernah dipakai tidak bisa dibuat lagi
+    if (await db.get('vused:' + code)) return fail(res, 409, 'Kode ini sudah pernah dipakai. Pilih nama lain.')
+    if (!(await db.set('voucher:' + code, JSON.stringify({ code, days, max, exp: Date.now() + valid * 86400e3 }), { ex: valid * 86400, nx: true }))) return fail(res, 409, 'Kode ini masih ada. Pilih nama lain.')
+    await db.push('adminlog', JSON.stringify({ t: Date.now(), action: 'voucher', target: code, note: `${days} hari, kuota ${max}` }), 50, 365 * 86400).catch(() => {})
+    return res.status(200).json({ ok: true, code })
+  }
+  const name = String(body.username || '')
+  const u = USER_RE.test(name) ? parse(await db.get('u:' + name)) : null
+  if (!u) return fail(res, 404, 'Akun tidak ditemukan.')
+  const action = String(body.action || '')
+  if (isOwner(u) && action !== 'logout') return fail(res, 400, 'Akun owner tidak bisa diubah dari sini.')
+  const logout = () => { u.sv = (u.sv || 0) + 1 }
+  const record = () => db.push('adminlog', JSON.stringify({ t: Date.now(), action, target: u.name, note: action === 'ban' ? u.banReason : action === 'days' ? `${body.days} hari` : '' }), 50, 365 * 86400).catch(() => {})
+  const done = async (extra = {}) => { await saveUser(u); await record(); res.status(200).json({ ok: true, user: view(u), ...extra }) }
+
+  if (action === 'days' || action === 'permanent' || action === 'revoke') {
+    const days = Math.floor(Number(body.days))
+    if (action === 'days' && !(days >= 1 && days <= 36500)) return fail(res, 400, 'Jumlah hari harus 1–36500.')
+    await grantPremium(u, { days: action === 'days' ? days : 0, permanent: action === 'permanent', revoke: action === 'revoke' })
+    await logPayment(u.name, { amount: 0, via: 'owner', ...(action === 'days' ? { days } : action === 'permanent' ? { permanent: true } : { revoked: true }) }).catch(() => {})
+    return done()
+  }
+  if (action === 'password') {
+    const password = randomBytes(9).toString('base64url') // ditampilkan sekali ke owner
+    u.pass = await hashPassword(password)
+    logout()
+    await db.del('fail:' + u.name)
+    return done({ password })
+  }
+  if (action === 'logout') { logout(); return done() }
+  if (action === 'ban') { u.banned = true; delete u.appeal; u.bannedAt = Date.now(); u.bannedBy = 'Owner'; u.banReason = String(body.reason || '').trim().slice(0, 200); logout(); return done() }
+  if (action === 'unban') { u.banned = false; delete u.banReason; delete u.altOf; delete u.appeal; delete u.bannedAt; delete u.bannedBy; return done() }
+  if (action === 'appeal-reply') {
+    const text = String(body.text || '').trim().slice(0, 1000)
+    if (!u.banned || !text) return fail(res, 400, 'Balasan kosong atau akun tidak diblokir.')
+    addAppeal(u, 'owner', text)
+    u.appeal.rejected = false
+    return done()
+  }
+  if (action === 'appeal-reject') { if (u.appeal) u.appeal.rejected = true; return done() }
+  if (action === 'unlink-roblox') {
+    if (u.roblox && (await db.get('rb:' + u.roblox.id)) === u.name) await db.del('rb:' + u.roblox.id)
+    u.roblox = null
+    if (u.notify) u.notify.on = false
+    return done()
+  }
+  if (action === 'unlink-discord') {
+    if (u.discord?.id && (await db.get('dc:' + u.discord.id)) === u.name) await db.del('dc:' + u.discord.id)
+    u.discord = null
+    if (u.notify) u.notify.dm = false
+    return done()
+  }
+  if (action === 'reset-trial') {
+    u.trial = 0
+    await db.del('trial:' + u.name)
+    if (u.roblox) await db.del('trial:rb:' + u.roblox.id)
+    return done()
+  }
+  if (action === 'delete') {
+    await removeUser(u)
+    await record()
+    return res.status(200).json({ ok: true, deleted: true })
+  }
+  fail(res, 400, 'Aksi tidak dikenal.')
+}
