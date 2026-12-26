@@ -24,7 +24,7 @@
     const view = make('div', { className: 'testi-view', tabIndex: 0 }, track)
     const dots = make('div', { className: 'testi-dots' })
     const section = make('section', { className: 'testi', ariaLabel: 'Ulasan' }, view, dots)
-    after.after(section)
+    ;(document.querySelector('.sponsor') || after).after(section) // di bawah iklan
 
     const MID = 2 // urutan kartu yang berada di tengah
     for (let k = 0; n > 1 && k < MID; k++) track.prepend(track.lastElementChild)

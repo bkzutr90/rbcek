@@ -7,8 +7,8 @@
   ]
   const CONTACT = 'https://discord.gg/NE3Pnd8Qed' // tempat calon sponsor menghubungi kamu
 
-  const footer = document.querySelector('main footer')
-  if (!footer) return
+  const teaser = document.querySelector('.teaser')
+  if (!teaser) return
   const make = (tag, props = {}, ...c) => { const n = Object.assign(document.createElement(tag), props); n.append(...c); return n }
   const link = (url, props, ...c) => make('a', { href: url, target: '_blank', rel: 'sponsored noopener', ...props }, ...c)
 
@@ -22,5 +22,5 @@
         make('b', { textContent: 'Server atau tokomu, dilihat pemain Roblox' }),
         make('span', { textContent: 'Bannermu tampil di halaman utama, tempat orang datang untuk cek akun.' }),
         make('i', { textContent: 'Hubungi kami →' }))
-  footer.before(banner)
+  teaser.after(banner) // di atas ulasan
 })()
