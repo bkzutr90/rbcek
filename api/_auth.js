@@ -77,7 +77,7 @@ function cookies(req) {
 
 function setCookie(res, value, maxAge, keep = true) {
   const secure = process.env.VERCEL ? '; Secure' : ''
-  res.setHeader('Set-Cookie', `${COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax${keep ? `; Max-Age=${maxAge}` : ''}${secure}`)
+  res.appendHeader('Set-Cookie', `${COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax${keep ? `; Max-Age=${maxAge}` : ''}${secure}`)
 }
 
 // Sesi menyimpan "nama|versi". Mengganti password menaikkan u.sv, sehingga semua sesi lama otomatis tidak berlaku.
