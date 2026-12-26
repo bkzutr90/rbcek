@@ -61,16 +61,15 @@
 
 /* Carousel testimoni: kartu tengah menonjol */
 .testi { margin: 14px 0; min-width: 0; }
-.testi h2 { font-size: 1.15rem; margin-bottom: 10px; }
 .testi-view { container-type: inline-size; overflow: hidden; padding: 10px 0 26px; touch-action: pan-y; cursor: grab; user-select: none; }
-.testi-track { display: flex; align-items: flex-start; }
-.testi-card { flex: 0 0 33.3333cqw; box-sizing: border-box; min-width: 0; background: var(--panel); transition: background .4s, box-shadow .4s, transform .4s; }
-.testi-card.mid { position: relative; background: #1a2756; box-shadow: 0 10px 28px #000000a0; transform: translateY(-8px); }
+.testi-track { display: flex; gap: 12px; align-items: flex-start; }
+.testi-card { flex: 0 0 calc((100cqw - 24px) / 3); box-sizing: border-box; min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 20px; transition: background .4s, box-shadow .4s, transform .4s; }
+.testi-card.mid { position: relative; background: #1a2756; border-color: #4d8dff88; box-shadow: 0 10px 28px #000000a0; transform: translateY(-8px); }
 .testi-card header { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 20px 12px 14px; border-bottom: 1px solid var(--line); }
 .testi-card img, .testi-card i { display: grid; place-items: center; width: 56px; height: 56px; object-fit: cover; font-style: normal; font-size: 1.6rem; background: #0b1330; border: 2px solid var(--accent); border-radius: 50%; }
 .testi-card header span { color: #fbbf24; letter-spacing: 1px; }
 .testi-card p { margin: 0; padding: 18px 22px 24px; font-size: .9rem; line-height: 1.6; color: var(--muted); overflow-wrap: anywhere; }
 .testi-dots { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
-.testi-dots button { width: 9px; height: 9px; padding: 0; background: #2b3868; border: 0; border-radius: 2px; box-shadow: none; transition: width .2s; }
+.testi-dots button { width: 9px; height: 9px; padding: 0; background: #2b3868; border: 0; border-radius: 99px; box-shadow: none; transition: width .2s; }
 .testi-dots button.on { width: 20px; background: var(--accent); }
 @media (max-width: 600px) { .testi-card { flex-basis: 76cqw; } }
