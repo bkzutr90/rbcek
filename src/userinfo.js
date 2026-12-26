@@ -201,7 +201,7 @@ const testiPanel = () => el('div', { className: 'tk' }, ...(testimonials.length 
   el('summary', {}, el('span', { className: 'tk-title' }, el('b', { textContent: `${t.name} ${'★'.repeat(t.rating)}` })), el('span', { className: 'tk-badge ' + (t.approved ? 'Resolved' : 'Pending'), textContent: t.approved ? 'Tampil' : 'Menunggu' })),
   el('p', { className: 'tk-meta', textContent: t.text }),
   el('div', { className: 'tk-foot' },
-    t.approved ? el('span') : el('button', { type: 'button', textContent: 'Setujui', onclick: () => ticketAct({ action: 'testi-approve', name: t.name }) }),
+    t.approved ? el('span') : el('button', { type: 'button', textContent: 'Setujui (+3 hari Premium)', onclick: () => ticketAct({ action: 'testi-approve', name: t.name }) }),
     el('button', { type: 'button', className: 'tk-del', textContent: 'Hapus', onclick: () => ticketAct({ action: 'testi-delete', name: t.name }) })))) : [el('p', { className: 'muted', textContent: 'Belum ada testimoni.' })]))
 
 function tabbed(panels) {

@@ -239,7 +239,7 @@ function renderMember() {
   renderStalks(stalkBox)
 }
 
-let tab = { '#premium': 'premium', '#atur': 'atur' }[location.hash] || 'profil'
+let tab = { '#premium': 'premium', '#atur': 'atur', '#bonus': 'bonus' }[location.hash] || 'profil'
 function renderDashboard(u, head, stalkBox, help) {
   document.body.classList.remove('auth')
   document.body.classList.add('dash')
@@ -988,10 +988,10 @@ function testiCard() {
     run(go, 'Mengirim…', async () => {
       await must(await post('testimonial', { text: text.value, rating: value }))
       text.value = ''
-      toast.ok('Terkirim. Tampil setelah disetujui owner.')
+      toast.ok('Terkirim! Premium 3 hari masuk setelah disetujui owner.')
     })
   })
-  return card('Testimoni', el('p', { className: 'muted fine', textContent: 'Di halaman depan, username-mu disensor di bagian tengah dan foto avatar Roblox-mu ditampilkan.' }), form)
+  return card('🎁 Gratis 3 hari Premium', el('p', { textContent: 'Ceritakan pengalamanmu dengan jelas dan jujur. Begitu disetujui, 3 hari Premium langsung masuk ke akunmu.' }), el('p', { className: 'muted fine', textContent: 'Wajib disetujui dulu. Hadiah 1x per akun Roblox.' }), el('p', { className: 'muted fine', textContent: 'Di halaman depan, username-mu disensor di bagian tengah dan foto avatar Roblox-mu ditampilkan.' }), form)
 }
 
 function favCard(u) {
