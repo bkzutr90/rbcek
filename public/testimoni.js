@@ -23,7 +23,7 @@
     const track = make('div', { className: 'testi-track' }, ...Array.from({ length: copies * n }, (_, k) => card(items[k % n], k % n)))
     const view = make('div', { className: 'testi-view', tabIndex: 0 }, track)
     const dots = make('div', { className: 'testi-dots' })
-    const section = make('section', { className: 'testi', ariaLabel: 'Testimoni' }, view, dots)
+    const section = make('section', { className: 'testi', ariaLabel: 'Ulasan' }, view, dots)
     after.after(section)
 
     const MID = 2 // urutan kartu yang berada di tengah
@@ -62,7 +62,7 @@
         busy = false
       }, still ? 0 : 620)
     }
-    if (n > 1) dots.append(...items.map((_, i) => make('button', { type: 'button', ariaLabel: `Testimoni ${i + 1}`, onclick: () => {
+    if (n > 1) dots.append(...items.map((_, i) => make('button', { type: 'button', ariaLabel: `Ulasan ${i + 1}`, onclick: () => {
       let by = (i - active + n) % n
       if (by > n / 2) by -= n // ambil arah terdekat
       move(by)
