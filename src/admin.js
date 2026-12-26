@@ -1,4 +1,5 @@
 import { toast } from './toast.js'
+import './admin.css'
 const $ = (s) => document.querySelector(s)
 const login = $('#login'), keyInput = $('#key'), dash = $('#dash')
 const NS = 'http://www.w3.org/2000/svg'
