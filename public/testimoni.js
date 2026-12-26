@@ -3,6 +3,9 @@
   try {
     const after = document.querySelector('.teaser')
     if (!after) return
+    const cta = Object.assign(document.createElement('a'), { className: 'testi-cta', href: '/akun#bonus' })
+    cta.innerHTML = '<b>🎁 Mau Premium gratis 3 hari?</b><span>Tulis testimonimu. Kalau disetujui, Premium langsung aktif →</span>'
+    after.after(cta)
     const t = await (await fetch('/api/token')).json()
     const { items } = await (await fetch('/api/auth?action=testimonials', { headers: { 'x-token': t.token } })).json()
     if (!items?.length) return
@@ -24,7 +27,7 @@
     const view = make('div', { className: 'testi-view', tabIndex: 0 }, track)
     const dots = make('div', { className: 'testi-dots' })
     const section = make('section', { className: 'testi', ariaLabel: 'Testimoni' }, view, dots)
-    after.after(section)
+    cta.before(section) // carousel dulu, ajakan di bawahnya
 
     const MID = 2 // urutan kartu yang berada di tengah
     for (let k = 0; n > 1 && k < MID; k++) track.prepend(track.lastElementChild)
