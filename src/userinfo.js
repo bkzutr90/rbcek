@@ -1,4 +1,6 @@
+import './tiket-admin.css'
 import { toast } from './toast.js'
+import './admin.css'
 const $ = (s) => document.querySelector(s)
 const login = $('#login'), keyInput = $('#key'), dash = $('#dash')
 

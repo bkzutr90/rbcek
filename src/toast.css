@@ -1,10 +1,10 @@
 .tst-box { position: fixed; inset: calc(14px + env(safe-area-inset-top, 0px)) 12px auto; width: auto; height: auto; margin: 0; padding: 0; border: 0; background: none; overflow: visible; z-index: 100; pointer-events: none; }
-.tst { display: flex; align-items: center; gap: 10px; width: fit-content; max-width: min(420px, 100%); margin: 0 auto; padding: 10px 8px 10px 14px;    border-radius: 14px;  pointer-events: auto; animation: tst-in .25s ease; }
-.tst::before { content: ""; flex: none; width: 10px; height: 10px; border-radius: 50%;  }
-.tst-ok::before {  }
-.tst-error::before {  }
-.tst-error {  }
-.tst-loading::before { width: 14px; height: 14px; background: none;   animation: tst-spin .8s linear infinite; }
+.tst { display: flex; align-items: center; gap: 10px; width: fit-content; max-width: min(420px, 100%); margin: 0 auto; padding: 10px 8px 10px 14px; color: var(--text, #fff); background: var(--panel, #0e1630); border: 1px solid var(--line, #24325c); border-radius: 14px; box-shadow: 0 8px 28px #000a; pointer-events: auto; animation: tst-in .25s ease; }
+.tst::before { content: ""; flex: none; width: 10px; height: 10px; border-radius: 50%; background: #4d8dff; }
+.tst-ok::before { background: #2ee36b; }
+.tst-error::before { background: #ff5468; }
+.tst-error { border-color: #ff546880; }
+.tst-loading::before { width: 14px; height: 14px; background: none; border: 2px solid #4d8dff55; border-top-color: #4d8dff; animation: tst-spin .8s linear infinite; }
 .tst span { min-width: 0; overflow-wrap: anywhere; font-size: .9rem; line-height: 1.4; }
 .tst button { flex: none; width: 28px; height: 28px; margin: 0; padding: 0; font-size: 1.2rem; line-height: 1; color: inherit; background: none; border: 0; box-shadow: none; opacity: .7; cursor: pointer; }
 @keyframes tst-in { from { opacity: 0; transform: translateY(-10px); } }
