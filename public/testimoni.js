@@ -1,7 +1,7 @@
 // Carousel testimoni yang sudah disetujui, bergulir otomatis
 ;(async () => {
   try {
-    const after = document.querySelector('.announce')
+    const after = document.querySelector('.teaser')
     if (!after) return
     const t = await (await fetch('/api/token')).json()
     const { items } = await (await fetch('/api/auth?action=testimonials', { headers: { 'x-token': t.token } })).json()
@@ -23,13 +23,14 @@
     const track = make('div', { className: 'testi-track' }, ...Array.from({ length: copies * n }, (_, k) => card(items[k % n], k % n)))
     const view = make('div', { className: 'testi-view', tabIndex: 0 }, track)
     const dots = make('div', { className: 'testi-dots' })
-    const section = make('section', { className: 'testi', ariaLabel: 'Testimoni' }, make('h2', { textContent: '💬 Testimoni' }), view, dots)
+    const section = make('section', { className: 'testi', ariaLabel: 'Testimoni' }, view, dots)
     after.after(section)
 
     const MID = 2 // urutan kartu yang berada di tengah
     for (let k = 0; n > 1 && k < MID; k++) track.prepend(track.lastElementChild)
-    const step = () => track.firstElementChild.offsetWidth
-    const base = () => n > 1 ? view.clientWidth / 2 - step() * (MID + 0.5) : (view.clientWidth - step()) / 2
+    const width = () => track.firstElementChild.offsetWidth
+    const step = () => n > 1 ? track.children[1].offsetLeft - track.children[0].offsetLeft : width()
+    const base = () => n > 1 ? view.clientWidth / 2 - step() * MID - width() / 2 : (view.clientWidth - width()) / 2
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches
     const place = (x, animate) => {
       track.style.transition = animate && !still ? 'transform .6s ease' : 'none'
