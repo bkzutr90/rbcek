@@ -26,3 +26,7 @@
 .box .fold:not(.renew) > form { display: flex; flex-direction: column; gap: 10px; max-width: none; background: none; border: 0; box-shadow: none; }
 .box .fold:not(.renew) > button { margin: 0 16px 14px; padding: 9px 16px; width: auto; }
 @media (max-width: 420px) { .paybox .plans { grid-template-columns: minmax(0, 1fr); } }
+.paybox .pitch { margin: 0; line-height: 1.5; }
+.paybox .plan.best { border: 2px solid #4d8dff; box-shadow: 0 0 18px #2450e855; }
+.paybox .plan em { font-style: normal; font-weight: 800; font-size: .72rem; margin-bottom: 6px; }
+.paybox .plan small.deal { margin-top: 6px; color: #3ecf8e; font-weight: 700; }

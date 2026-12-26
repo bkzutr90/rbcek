@@ -559,6 +559,33 @@ function trialBox(u) {
     btn)
 }
 
+// Angka hemat dihitung dari harga di api/_paket.js, jadi ikut berubah kalau harga diganti
+function planCards() {
+  const plans = state.plans || []
+  const get = (key) => plans.find((p) => p.key === key)
+  const week = get('minggu'), month = get('bulan'), year = get('tahun')
+  const perDay = (p) => p.price / p.days
+  const off = (price, normal) => Math.round((1 - price / normal) * 100)
+  const promo = (p) => {
+    if (p === year && month && perDay(year) < perDay(month)) {
+      return { badge: '🔥 Termurah per hari', deal: `Hemat ${off(year.price, month.price * 12)}% (${rupiah(month.price * 12 - year.price)}) dibanding bayar bulanan 12×` }
+    }
+    if (p === month && week && perDay(month) < perDay(week)) {
+      return { badge: '⭐ Pas buat rutin', deal: `Hemat ${off(perDay(month), perDay(week))}% per hari dibanding mingguan` }
+    }
+    if (p === week) return { badge: '👀 Coba dulu', deal: 'Modal paling kecil untuk mulai' }
+    return {}
+  }
+  return el('div', { className: 'plans' }, ...[...plans].reverse().map((p) => {
+    const { badge, deal } = promo(p)
+    return el('div', { className: p === year ? 'plan best' : 'plan' },
+      ...(badge ? [el('em', { textContent: badge })] : []),
+      el('span', { textContent: p.label }), el('strong', { textContent: rupiah(p.price) }),
+      el('small', { textContent: `${p.days} hari · ±${rupiah(Math.round(perDay(p)))}/hari` }),
+      ...(deal ? [el('small', { className: 'deal', textContent: deal })] : []))
+  }))
+}
+
 function payBox() {
   const u = state.user
   const copy = el('button', { type: 'button', className: 'ghost', textContent: 'Salin' })
@@ -574,8 +601,8 @@ function payBox() {
   check.addEventListener('click', async () => { check.disabled = true; await refreshPremium(); check.disabled = false })
 
   return el('div', { className: 'paybox' },
-    el('div', { className: 'plans' }, ...[...(state.plans || [])].reverse().map((p) => el('div', { className: 'plan' },
-      el('span', { textContent: p.label }), el('strong', { textContent: rupiah(p.price) }), el('small', { textContent: `${p.days} hari` })))),
+    el('p', { className: 'pitch' }, el('b', { textContent: 'Penasaran siapa yang cek akunmu? ' }), 'Buka semuanya dengan Premium. Makin panjang paketnya, makin murah per harinya.'),
+    planCards(),
     el('ol', { className: 'steps' },
       el('li', {}, el('span', {}, 'Tulis kode ini di kolom ', el('b', { textContent: 'Pesan' }), ' Saweria:'),
         el('div', { className: 'codebox' }, el('code', { textContent: u.code }), copy)),
