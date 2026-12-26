@@ -21,6 +21,6 @@
         make('em', { textContent: 'Slot iklan tersedia' }),
         make('b', { textContent: 'Server atau tokomu, dilihat pemain Roblox' }),
         make('span', { textContent: 'Bannermu tampil di halaman utama, tempat orang datang untuk cek akun.' }),
-        make('i', { textContent: 'Ambil slot ini →' }))
+        make('i', { textContent: 'Hubungi kami →' }))
   footer.before(banner)
 })()
