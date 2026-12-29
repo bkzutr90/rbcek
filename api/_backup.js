@@ -6,7 +6,10 @@ import { db } from './_db.js'
 const PREFIXES = ['u:', 'code:', 'voucher:', 'vused:', 'dc:', 'dcreg:', 'ticket:', 'announce', 'testi:', 'testibonus:']
 export const backupReady = () => Boolean(process.env.BACKUP_WEBHOOK_URL && process.env.BACKUP_KEY)
 
-export async function runBackup() {
+// Tanggal menurut WIB (YYYY-MM-DD)
+const wibDay = (t) => new Date(t + 7 * 3600e3).toISOString().slice(0, 10)
+
+export async function runBackup(day = wibDay(Date.now())) {
   const data = {}
   for (const prefix of PREFIXES) {
     const keys = await db.keys(prefix)
@@ -17,7 +20,6 @@ export async function runBackup() {
   const cipher = createCipheriv('aes-256-gcm', scryptSync(process.env.BACKUP_KEY, salt, 32), iv)
   const body = Buffer.concat([cipher.update(gzipSync(JSON.stringify(data))), cipher.final()])
   const file = Buffer.concat([salt, iv, cipher.getAuthTag(), body])
-  const day = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)
   const form = new FormData()
   form.append('payload_json', JSON.stringify({ content: `💾 Backup ${day}: ${Object.keys(data).length} data (terenkripsi)` }))
   form.append('files[0]', new Blob([file]), `backup-${day}.bin`)
@@ -26,12 +28,14 @@ export async function runBackup() {
   return Object.keys(data).length
 }
 
-// Paling banyak sekali sehari; dipicu oleh bot yang memanggil bot-watch tiap 5 menit
+// Sekali sehari, pada panggilan pertama setelah pukul 00.00 WIB; dipicu oleh bot yang memanggil bot-watch tiap 5 menit.
+// File diberi tanggal hari yang baru saja berakhir.
 export async function dailyBackup() {
-  if (!backupReady() || !(await db.set('backup:lock', '1', { nx: true, ex: 86400 }))) return
-  try { await runBackup() }
+  const lock = 'backup:day:' + wibDay(Date.now())
+  if (!backupReady() || !(await db.set(lock, '1', { nx: true, ex: 2 * 86400 }))) return
+  try { await runBackup(wibDay(Date.now() - 86400e3)) }
   catch (e) {
-    await db.set('backup:lock', '1', { ex: 3600 }) // gagal: coba lagi 1 jam lagi
+    await db.set(lock, '1', { ex: 3600 }) // gagal: coba lagi 1 jam lagi
     throw e
   }
 }
