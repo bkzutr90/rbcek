@@ -553,7 +553,9 @@ function trialBox(u) {
 }
 
 // Angka hemat dihitung dari harga di api/_paket.js, jadi ikut berubah kalau harga diganti
-function planCards() {
+// Kartu paket sekaligus jadi pilihan; pilihannya tetap tersimpan saat halaman digambar ulang
+let chosenPlan = 'minggu'
+function planCards(onPick) {
   const plans = state.plans || []
   const get = (key) => plans.find((p) => p.key === key)
   const week = get('minggu'), month = get('bulan'), year = get('tahun')
@@ -569,36 +571,41 @@ function planCards() {
     if (p === week) return { badge: '👀 Coba dulu', deal: 'Modal paling kecil untuk mulai' }
     return {}
   }
-  return el('div', { className: 'plans' }, ...[...plans].reverse().map((p) => {
+  const cards = [...plans].reverse().map((p) => {
     const { badge, deal } = promo(p)
-    return el('div', { className: p === year ? 'plan best' : 'plan' },
+    const card = el('button', { type: 'button', className: 'plan', onclick: () => pick(p.key) },
       ...(badge ? [el('em', { textContent: badge })] : []),
       el('span', { textContent: p.label }), el('strong', { textContent: rupiah(p.price) }),
       el('small', { textContent: `${p.days} hari · ±${rupiah(Math.round(perDay(p)))}/hari` }),
       ...(deal ? [el('small', { className: 'deal', textContent: deal })] : []))
-  }))
+    return card
+  })
+  const list = [...plans].reverse()
+  const pick = (key) => {
+    chosenPlan = key
+    cards.forEach((c, i) => c.setAttribute('aria-pressed', String(list[i].key === key)))
+    onPick?.(list[i(key)])
+  }
+  const i = (key) => list.findIndex((p) => p.key === key)
+  if (list.length) pick(i(chosenPlan) >= 0 ? chosenPlan : list[0].key)
+  return el('div', { className: 'plans' }, ...cards)
 }
 
 function payBox() {
   if (!state.payReady) return el('div', { className: 'paybox' }, planCards(),
     el('p', { className: 'muted' }, 'Pembayaran belum diaktifkan di server. ', ownerLink()))
 
-  const select = (label, options) => {
-    const input = el('select', {}, ...options.map(([value, textContent]) => el('option', { value, textContent })))
-    return Object.assign(el('label', {}, label, input), { input })
-  }
   const text = (label, props) => {
     const input = el('input', props)
     return Object.assign(el('label', {}, label, input), { input })
   }
-  const plan = select('Paket', [...(state.plans || [])].reverse().map((p) => [p.key, `${p.label} · ${rupiah(p.price)}`]))
-  const method = select('Metode pembayaran', [['qris', 'QRIS'], ['gopay', 'GoPay'], ['dana', 'DANA']])
   const email = text('Email (untuk data pembayaran Tako)', { type: 'email', autocomplete: 'email', maxLength: 100, placeholder: 'kamu@email.com' })
   const gift = text('Hadiahkan ke (opsional)', { type: 'text', maxLength: 21, placeholder: 'username akun website', autocapitalize: 'none' })
 
-  const pay = el('button', { type: 'button', className: 'paybtn', textContent: 'Bayar via Tako' })
+  const pay = el('button', { type: 'button', className: 'paybtn', textContent: 'Bayar via QRIS' })
+  const plans = planCards((p) => { if (p) pay.textContent = `Bayar ${rupiah(p.price)} via QRIS` })
   pay.addEventListener('click', () => run(pay, 'Membuat pembayaran…', async () => {
-    const d = await must(await api('/api/tako?action=create', { method: 'POST', body: JSON.stringify({ plan: plan.input.value, method: method.input.value, email: email.input.value, gift: gift.input.value }) }))
+    const d = await must(await api('/api/tako?action=create', { method: 'POST', body: JSON.stringify({ plan: chosenPlan, method: 'qris', email: email.input.value, gift: gift.input.value }) }))
     startPolling()
     location.href = d.paymentUrl // tab yang sama, supaya tidak diblokir sebagai popup
   }))
@@ -611,8 +618,8 @@ function payBox() {
 
   return el('div', { className: 'paybox' },
     el('p', { className: 'pitch' }, el('b', { textContent: 'Penasaran siapa yang cek akunmu? ' }), 'Buka semuanya dengan Premium. Makin panjang paketnya, makin murah per harinya.'),
-    planCards(),
-    plan, method, email, gift,
+    plans,
+    email, gift,
     el('div', { className: 'payact' }, pay, check),
     el('p', { className: 'muted fine' }, 'Premium aktif otomatis setelah pembayaran berhasil. Belum aktif? ', ownerLink(), ' dengan bukti bayar.'))
 }

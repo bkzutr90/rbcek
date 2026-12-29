@@ -6,7 +6,7 @@ import { PLANS } from './_paket.js'
 import { logPayment, grantPremium } from './_auth.js'
 import { notifyPremium, wibDate, sendDm, botReady } from './_discord.js'
 
-export const METHODS = ['qris', 'gopay', 'dana']
+export const METHODS = ['qris']
 export const takoReady = () => Boolean(process.env.TAKO_API_KEY && process.env.TAKO_USERNAME)
 
 const KEEP = 7 * 86400 // pesanan yang belum dibayar disimpan 7 hari
