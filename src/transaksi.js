@@ -57,6 +57,7 @@ function draw() {
         await load()
         toast.ok(`${d.checked} dicek, ${d.done} lunas${d.failed ? `, ${d.failed} gagal dicek` : ''}.`)
       }))),
+    el('div', { className: 'trx-bar' }, prev, el('span', { className: 'muted', textContent: `Halaman ${page + 1}/${pages}` }), next),
     rows.length
       ? el('div', { className: 'table-wrap' }, el('table', {},
         el('thead', {}, el('tr', {}, ...['Waktu', 'Pembeli', 'Untuk', 'Jumlah', 'Via', 'Status', 'Keterangan', ''].map((textContent) => el('th', { textContent })))),
@@ -65,8 +66,7 @@ function draw() {
           el('td', {}, el('b', { className: 'st ' + x.status, textContent: LABEL[x.status] })),
           el('td', { textContent: x.note || '–' }),
           el('td', {}, ...(x.status === 'cek' ? [remove(x)] : [])))))))
-      : el('p', { className: 'muted', textContent: 'Belum ada transaksi di sini.' }),
-    el('div', { className: 'trx-bar' }, prev, el('span', { className: 'muted', textContent: `Halaman ${page + 1}/${pages}` }), next)))
+      : el('p', { className: 'muted', textContent: 'Belum ada transaksi di sini.' })))
 }
 
 // Tampil hanya kalau sudah masuk (class "in" dipasang admin.js) dan hash-nya #transaksi

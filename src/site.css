@@ -89,3 +89,10 @@
 .tb-drop > a, .tb-drop > .tb-out { display: block; width: 100%; box-sizing: border-box; margin: 0; padding: 12px; font: inherit; font-weight: 700; text-align: left; text-decoration: none; color: #eef2ff; background: none; border: 0; border-radius: 12px; box-shadow: none; cursor: pointer; }
 .tb-drop > a:hover, .tb-drop > .tb-out:hover { background: #ffffff14; }
 .tb-drop > .tb-out { color: #ff8585; }
+
+/* Header tabel: kapsul biru, menggantikan balok gelap. Latar tetap solid karena header menempel saat digulir */
+body.akun table thead th { background: #25408f; color: #fff; font-weight: 700; padding: 10px 12px; border: 0; box-shadow: none; }
+body.akun table thead th:first-child { border-radius: 12px 0 0 12px; }
+body.akun table thead th:last-child { border-radius: 0 12px 12px 0; }
+body.akun table tbody td { padding-left: 12px; padding-right: 12px; }
+body.akun table tbody tr:first-child td { border-top: 0; }

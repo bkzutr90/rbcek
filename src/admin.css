@@ -52,6 +52,7 @@ body.trx #dash, body:not(.trx) #trx, body:not(.in) #trx { display: none; }
 #trx button.on { background: #1d55ee; border-color: #1d55ee; }
 #trx button:disabled { opacity: .4; }
 #trx table { white-space: nowrap; }
+#trx .table-wrap { max-height: none; } /* 15 baris tampil penuh, tanpa gulir di dalam tabel */
 #trx .st.pending { color: #ffb866; }
 #trx .st.sukses { color: #6ee7a8; }
 #trx .st.gagal { color: #ff8f8f; }
