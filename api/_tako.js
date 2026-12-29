@@ -10,7 +10,9 @@ export const METHODS = ['qris']
 export const takoReady = () => Boolean(process.env.TAKO_API_KEY && process.env.TAKO_USERNAME)
 
 const KEEP = 7 * 86400 // pesanan yang belum dibayar disimpan 7 hari
+const HIST = 90 * 86400 // catatan pesanan untuk tab Transaksi di /admin
 const DEAD = ['failed', 'reversed', 'refunded']
+const mark = (order, status) => db.set('tk:' + order.id, JSON.stringify({ ...order, status }), { ex: HIST })
 
 async function tako(path, body) {
   const r = await fetch('https://tako.id/api/v1' + path, {
@@ -38,8 +40,8 @@ export async function createOrder({ buyer, target, plan: key, method, email }) {
     paymentMethod: method,
     message: `Premium ${plan.label} untuk ${target}`,
   })
-  const order = { id: res.giftId, buyer, target, gift, amount: plan.price, days: plan.days }
-  await db.set('tk:' + order.id, JSON.stringify(order), { ex: KEEP })
+  const order = { id: res.giftId, buyer, target, gift, amount: plan.price, days: plan.days, t: Date.now(), status: 'pending' }
+  await db.set('tk:' + order.id, JSON.stringify(order), { ex: HIST })
   await db.set('tktx:' + res.transactionId, order.id, { ex: KEEP })
   await db.set('tkp:' + order.id, '1', { ex: KEEP }) // penanda "belum selesai"
   await db.push('tku:' + buyer, order.id, 5, KEEP)
@@ -52,7 +54,7 @@ export async function settle(id) {
   const order = JSON.parse((await db.get('tk:' + id)) || 'null')
   if (!order) return false
   const pay = await tako('/gift/' + encodeURIComponent(id))
-  if (DEAD.includes(pay.status)) { await db.del('tkp:' + id); return false }
+  if (DEAD.includes(pay.status)) { await mark(order, 'gagal'); await db.del('tkp:' + id); return false }
   if (pay.status !== 'success') return false
   // Satu pembayaran hanya boleh dipakai sekali (callback dan cek status bisa datang bersamaan)
   if (!(await db.set('pay:' + id, order.target, { nx: true, ex: 400 * 86400 }))) return false
@@ -61,6 +63,7 @@ export async function settle(id) {
   const amount = Number(pay.amount) || 0
   const user = JSON.parse((await db.get('u:' + target)) || 'null')
   if (!user || (gift && user.banned) || amount < order.amount) {
+    await mark(order, 'cek')
     await db.del('tkp:' + id)
     await db.push('pay:unmatched', JSON.stringify({ t: Date.now(), id, amount, name: buyer, message: `Untuk ${target}` }), 50, 90 * 86400).catch(() => {})
     await notifyPremium('⚠️ Pembayaran Tako perlu dicek', 0xfaa61a, [
@@ -71,6 +74,7 @@ export async function settle(id) {
 
   let until
   try { until = await grantPremium(user, { days }) } catch (e) { await db.del('pay:' + id); throw e }
+  await mark(order, 'sukses').catch(() => {})
   await db.del('tkp:' + id)
   await logPayment(target, { id, amount, days, via: gift ? 'hadiah' : 'tako' }).catch(() => {})
   // Hadiah tidak memicu bonus referral

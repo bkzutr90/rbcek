@@ -27,7 +27,7 @@ async function api(path = '', body) {
   return d
 }
 
-let users = [], unmatched = []
+let users = []
 const view = { q: '', filter: 'all', sort: 'new', page: 0 }
 const PER_PAGE = 15
 const FILTERS = {
@@ -103,30 +103,6 @@ const voucherPanel = () => {
     lastCode ? el('p', { className: 'new-code' }, 'Kode baru: ', el('b', { textContent: lastCode }), ' ', btn('Salin', () => navigator.clipboard.writeText(lastCode).then(() => toast.ok('Kode disalin.'), () => toast.error('Gagal menyalin.')))) : '',
     sheet(['Kode', 'Hari', 'Terpakai', 'Status', 'Aksi'], vouchers.map((v) => [v.code, v.days, `${v.used}/${v.max}`, v.used >= v.max ? 'Kuota habis' : 'Aktif sampai ' + date(v.exp), actions(v)]), 'Belum ada kode redeem.'))
 }
-// Gaya dan pager sama dengan tabel pengguna, 5 baris per halaman
-let donationPage = 0
-const unmatchedTable = () => {
-  const nav = el('div', { className: 'bar' }), wrap = el('div', { className: 'scroll' })
-  const draw = () => {
-    const pages = Math.max(1, Math.ceil(unmatched.length / 5))
-    donationPage = Math.min(donationPage, pages - 1)
-    const head = el('tr', {}, ...['Waktu', 'Donatur', 'Jumlah', 'Pesan', ''].map((t) => el('th', { textContent: t })))
-    const body = unmatched.slice(donationPage * 5, (donationPage + 1) * 5).map((p) => el('tr', {},
-      el('td', { textContent: date(p.t) }),
-      el('td', { textContent: p.name || '–' }),
-      el('td', { textContent: rupiah(p.amount) }),
-      el('td', { textContent: p.message || '–' }),
-      el('td', {}, btn('Hapus', () => confirm(`Hapus donasi ${rupiah(p.amount)} dari ${p.name} dari daftar ini?`) && ticketAct({ action: 'unmatched-delete', id: p.id })))))
-    wrap.replaceChildren(el('table', {}, el('thead', {}, head), el('tbody', {}, ...body)))
-    const prev = btn('◀', () => { donationPage--; draw() }), next = btn('▶', () => { donationPage++; draw() })
-    prev.disabled = donationPage === 0
-    next.disabled = donationPage >= pages - 1
-    nav.replaceChildren(prev, el('span', { className: 'muted', textContent: `Halaman ${donationPage + 1}/${pages} • ${unmatched.length} donasi` }), next)
-  }
-  draw()
-  return el('div', {}, nav, wrap)
-}
-
 const logPanel = () => sheet(['Waktu', 'Tindakan', 'Target', 'Catatan'],
   adminLog.map((x) => [new Date(x.t).toLocaleString('id-ID'), ACTIONS[x.action] || x.action, x.target, x.note || '–']), 'Belum ada aktivitas.')
 
@@ -248,7 +224,7 @@ function tabbed(panels) {
 async function load() {
   toast.loading('Memuat…')
   try {
-    ;({ users, unmatched, log: adminLog = [], vouchers = [], tickets = [], announce = null, testimonials = [] } = await api())
+    ;({ users, log: adminLog = [], vouchers = [], tickets = [], announce = null, testimonials = [] } = await api())
     if (linked) { const n = linked; linked = null; openUser(n) }
     toast.done()
     login.hidden = true
@@ -296,9 +272,7 @@ function render() {
     ...tabbed({
       users: el('div', {},
         el('div', { className: 'bar' }, search, select(FILTERS, 'filter'), select(SORTS, 'sort'), btn('Muat ulang', load), btn('Unduh CSV', downloadCsv)),
-        pager, table,
-        unmatched.length ? el('h3', { textContent: 'Donasi yang belum cocok ke akun' }) : '',
-        unmatched.length ? unmatchedTable() : ''),
+        pager, table),
       voucher: el('div', {}, voucherPanel()),
       tiket: el('div', {}, ticketPanel()),
       banding: el('div', {}, appealPanel()),

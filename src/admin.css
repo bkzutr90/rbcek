@@ -44,3 +44,15 @@ body.akun main .kpi.blue{background:#154bc499}body.akun main .kpi.green{backgrou
 
 /* tombol backup: gaya bawaan membuat teks putih di latar putih */
 #backup button{background:linear-gradient(180deg,#3d86ff,#1442e0);color:#fff;font-weight:700}
+
+/* Tab Transaksi */
+body.trx #dash, body:not(.trx) #trx, body:not(.in) #trx { display: none; }
+#trx .trx-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0; }
+#trx button { width: auto; margin: 0; padding: 8px 14px; font-size: .85rem; font-weight: 700; color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 99px; box-shadow: none; }
+#trx button.on { background: #1d55ee; border-color: #1d55ee; }
+#trx button:disabled { opacity: .4; }
+#trx table { white-space: nowrap; }
+#trx .st.pending { color: #ffb866; }
+#trx .st.sukses { color: #6ee7a8; }
+#trx .st.gagal { color: #ff8f8f; }
+#trx .st.cek { color: #c9a6ff; }

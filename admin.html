@@ -29,7 +29,7 @@
     </div>
   </div>
   <main class="admin">
-    <nav class="atabs" aria-label="Menu admin"><a href="#atas" aria-current="page">Dashboard</a><a href="/admin/user_info">Manajemen user</a><a href="#grafik">Grafik</a><a href="#top">Leaderboard</a><a href="#log">Laporan</a><a href="#backup">Backup</a><a href="/">Keluar ke situs</a></nav>
+    <nav class="atabs" aria-label="Menu admin"><a href="#atas" aria-current="page">Dashboard</a><a href="/admin/user_info">Manajemen user</a><a href="#transaksi">Transaksi</a><a href="#backup">Backup</a></nav>
     <h1>Statistik <em>owner</em></h1>
     <p class="muted">Kunjungan, alamat IP, dan lokasi pengunjung situs.</p>
     <form id="login">
@@ -37,8 +37,10 @@
       <button>Masuk</button>
     </form>
     <section id="dash" hidden></section>
+    <section id="trx"></section>
   </main>
   <script type="module" src="/src/admin.js"></script>
+  <script type="module" src="/src/transaksi.js"></script>
   <script src="/akun-ava.js" defer></script>
 </body>
 </html>

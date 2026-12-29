@@ -5,6 +5,8 @@ import { guard } from './_guard.js'
 import { db, dbReady } from './_db.js'
 import { USER_RE, readBody, saveUser, hashPassword, grantPremium, logPayment, removeUser, addAppeal, appealMsgs, isOwner, isPremium, isPermanent } from './_auth.js'
 
+import { transactions } from './_transaksi.js'
+import { settleAll, takoReady } from './_tako.js'
 import { allTesti, saveTesti, getTesti } from './_testi.js'
 import { alertError } from './_alert.js'
 import { runBackup, backupReady } from './_backup.js'
@@ -83,6 +85,8 @@ export default async function handler(req, res) {
   try {
     if (req.method === 'POST') return await act(req, res)
 
+    if (req.query.tx) return res.status(200).json({ items: await transactions() })
+
     const one = String(req.query.user || '')
     if (one) {
       const u = USER_RE.test(one) ? parse(await db.get('u:' + one)) : null
@@ -93,7 +97,7 @@ export default async function handler(req, res) {
     const rows = await db.mget(await db.keys('u:'))
     const all = rows.map(parse).filter(Boolean)
     await backfillRedeem(all)
-    res.status(200).json({ users: all.map(view), unmatched: await list('pay:unmatched'), log: await list('adminlog'), vouchers: await vouchers(), testimonials: await allTesti(), announce: JSON.parse((await db.get('announce')) || 'null'), tickets: (await allTickets()).map((t) => ({ ...t, category: CATEGORIES[t.category] || t.category })) })
+    res.status(200).json({ users: all.map(view), log: await list('adminlog'), vouchers: await vouchers(), testimonials: await allTesti(), announce: JSON.parse((await db.get('announce')) || 'null'), tickets: (await allTickets()).map((t) => ({ ...t, category: CATEGORIES[t.category] || t.category })) })
   } catch (e) {
     console.error('users gagal', e.message)
     await alertError('admin', e.message)
@@ -134,6 +138,11 @@ async function act(req, res) {
     }
     await db.push('adminlog', JSON.stringify({ t: Date.now(), action: body.action, target: code, note }), 50, 365 * 86400).catch(() => {})
     return res.status(200).json({ ok: true })
+  }
+  if (body.action === 'tx-check') {
+    if (!takoReady()) return fail(res, 503, 'Tako belum diaktifkan di server.')
+    const ids = (await db.keys('tkp:')).map((k) => k.slice(4)).sort(() => Math.random() - 0.5).slice(0, 10)
+    return res.status(200).json({ checked: ids.length, ...(await settleAll(ids)) })
   }
   if (body.action === 'unmatched-delete') {
     const rows = await list('pay:unmatched')
