@@ -48,7 +48,7 @@ function draw() {
 
   box.replaceChildren(el('div', { className: 'panel' },
     el('h3', { textContent: 'Transaksi' }),
-    el('p', { className: 'muted', textContent: `Total pemasukan tercatat: ${rupiah(of('sukses').reduce((n, x) => n + x.amount, 0))}` }),
+    el('p', { className: 'muted', textContent: `Total pemasukan tercatat: ${rupiah([...of('sukses'), ...of('cek')].reduce((n, x) => n + x.amount, 0))}` }),
     el('div', { className: 'trx-bar' },
       ...Object.entries(LABEL).map(([k, label]) => Object.assign(btn(`${label} (${of(k).length})`, () => { filter = k; page = 0; draw() }), { className: k === filter ? 'on' : '' })),
       btn('Muat ulang', load),
@@ -83,6 +83,10 @@ function route() {
   if (visible && !shown) load()
   shown = visible
 }
-addEventListener('hashchange', route)
+addEventListener('hashchange', () => {
+  route()
+  // #backup ada di dashboard yang tersembunyi saat tab Transaksi aktif, jadi digulir setelah ditampilkan
+  if (location.hash === '#backup') document.querySelector('#backup')?.scrollIntoView()
+})
 new MutationObserver(route).observe(document.body, { attributeFilter: ['class'] })
 route()
