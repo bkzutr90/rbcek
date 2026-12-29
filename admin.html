@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Statistik Owner</title>
+  <link href="https://fonts.googleapis.com/css2?family=Kalam:wght@700&family=Onest:wght@400;500;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/src/style.css" />
+  <link rel="stylesheet" href="/src/site.css" />
+  <link rel="icon" href="/favicon.ico" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="/icon-192.png" />
+  <meta name="theme-color" content="#050918" />
+  <script src="/pwa.js" defer></script>
+  <link rel="stylesheet" href="/src/bento.css" />
+</head>
+<body class="akun site">
+  <div class="topbar">
+    <a class="tb-brand" href="/" aria-label="Beranda"><img src="/icon-192.png" alt="" width="44" height="44" /><span><b>Roblox <i>Checker</i></b><small>by Ferrsyz</small></span></a>
+    <div class="tb-links">
+      <a href="/">Home</a>
+      <a href="/support">Bantuan</a>
+      <a href="/jasa">Jasa</a>
+      <a href="https://discord.gg/NE3Pnd8Qed" target="_blank" rel="noopener">Discord</a>
+    </div>
+    <div class="tb-right">
+      <a class="tb-acct" href="/akun"><span class="acct-label">Masuk</span></a>
+    </div>
+  </div>
+  <main class="admin">
+    <nav class="atabs" aria-label="Menu admin"><a href="#atas" aria-current="page">Dashboard</a><a href="/admin/user_info">Manajemen user</a><a href="#grafik">Grafik</a><a href="#top">Leaderboard</a><a href="#log">Laporan</a><a href="#backup">Backup</a><a href="/">Keluar ke situs</a></nav>
+    <h1>Statistik <em>owner</em></h1>
+    <p class="muted">Kunjungan, alamat IP, dan lokasi pengunjung situs.</p>
+    <form id="login">
+      <input id="key" type="password" aria-label="Kunci owner" placeholder="Masukkan kunci owner…" autocomplete="current-password" required />
+      <button>Masuk</button>
+    </form>
+    <section id="dash" hidden></section>
+  </main>
+  <script type="module" src="/src/admin.js"></script>
+  <script src="/akun-ava.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Bantuan – Cek Akun Roblox</title>
+  <link href="https://fonts.googleapis.com/css2?family=Kalam:wght@700&family=Onest:wght@400;500;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/src/style.css" />
+  <link rel="stylesheet" href="/src/site.css" />
+  <link rel="stylesheet" href="/src/support.css" />
+  <link rel="icon" href="/favicon.ico" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <script src="/pwa.js" defer></script>
+  <meta name="theme-color" content="#050918" />
+  <link rel="stylesheet" href="/src/bento.css" />
+</head>
+<body class="home site">
+  <div class="topbar">
+    <a class="tb-brand" href="/" aria-label="Beranda"><img src="/icon-192.png" alt="" width="44" height="44" /><span><b>Roblox <i>Checker</i></b><small>by Ferrsyz</small></span></a>
+    <div class="tb-links">
+      <a href="/">Home</a>
+      <a href="/support" aria-current="page">Bantuan</a>
+      <a href="/jasa">Jasa</a>
+      <a href="https://discord.gg/NE3Pnd8Qed" target="_blank" rel="noopener">Discord</a>
+    </div>
+    <div class="tb-right"><a class="tb-acct" href="/akun"><span class="acct-label">Masuk</span></a></div>
+  </div>
+  <main class="support">
+    <header>
+      <img src="/support-art.webp" alt="" />
+      <h1>Hubungi Kami</h1>
+      <p>Ada pertanyaan atau kendala? Kirim lewat form ini, tim kami akan membantu.</p>
+    </header>
+    <form id="support-form">
+      <h2>Form <em>Dukungan</em></h2>
+      <p class="muted">Isi dengan jelas agar kami bisa membantu.</p>
+      <div class="pair">
+        <label>Username login *<input name="username" required minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" placeholder="Username untuk masuk ke website ini" autocomplete="username" /></label>
+        <label>Email (opsional)<input name="email" type="email" maxlength="100" placeholder="Email kamu" autocomplete="email" /></label>
+      </div>
+      <label>Kategori bantuan *
+        <select name="category" required>
+          <option value="">Pilih kategori…</option>
+          <option value="cek">Masalah pengecekan akun</option>
+          <option value="hilang">Akun tidak ditemukan</option>
+          <option value="web">Error website</option>
+          <option value="login">Masalah login</option>
+          <option value="bug">Laporan bug</option>
+          <option value="saran">Saran fitur</option>
+          <option value="lain">Lainnya</option>
+        </select>
+      </label>
+      <label>Jelaskan masalah *<textarea name="message" required minlength="10" maxlength="1000" rows="5" placeholder="Tuliskan detail masalahmu (contoh: akun tidak bisa dicek, muncul error, dll.)"></textarea></label>
+      <button id="send">Kirim pesan</button>
+      <p class="status" id="status" role="status"></p>
+      <p class="muted fine">Balasan admin muncul di bagian Tiket saya. Simpan Ticket ID-mu.</p>
+    </form>
+    <section class="history">
+      <h2>Tiket saya</h2>
+      <form id="find"><input name="id" aria-label="Ticket ID" placeholder="Punya Ticket ID? Tempel di sini" maxlength="13" required /><button>Buka</button></form>
+      <div id="tickets"><p class="muted">Belum ada tiket.</p></div>
+    </section>
+  </main>
+  <script type="module" src="/src/support.js"></script>
+  <script src="/akun-ava.js" defer></script>
+</body>
+</html>

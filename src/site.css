@@ -1,0 +1,91 @@
+/* Tampilan bersama semua halaman (body.site), mengikuti halaman utama. */
+.site { background: radial-gradient(ellipse 60% 520px at 75% 260px, #12378f, transparent), #060b1d; }
+.site .topbar { padding-inline: max(16px, calc((100% - 1200px) / 2)); }
+.site .tb-brand img { rotate: -6deg; }
+.site .tb-brand span { display: flex; flex-direction: column; line-height: 1; }
+.site .tb-brand b { display: block; font-weight: 800; text-transform: uppercase; }
+.site .tb-brand i { font-style: normal; color: var(--accent); }
+.site .tb-brand small { align-self: flex-end; font: 700 .8rem Kalam, cursive; }
+.site .tb-links { padding: 4px; gap: 4px; background: #0d1634; border-radius: 14px; }
+.site .tb-links a { padding: 8px 18px; }
+.site .tb-links a[aria-current] { background: linear-gradient(180deg, #2f8bff, #1a55e8); }
+.tb-right { display: flex; align-items: center; gap: 8px; }
+.server { display: flex; align-items: center; gap: 8px; padding: 8px 12px; font-size: .8rem; background: #0d1634; border: 1px solid var(--line); border-radius: 12px; white-space: nowrap; }
+.server i { width: 10px; height: 10px; border-radius: 50%; background: #8894b8; }
+.server.on i { background: #2ee36b; box-shadow: 0 0 10px #2ee36b; }
+.server.off i { background: #ff5c5c; }
+.tb-right .tb-acct { max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 8px 16px; font-size: .86rem; font-weight: 700; color: #fff; text-decoration: none; background: #1d5ce8; border-radius: 12px; }
+.site footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line); }
+@media (max-width: 900px) {
+  .server { display: none; }
+}
+@media (max-width: 640px) {
+  .site .topbar { flex-wrap: wrap; }
+  .site .tb-brand b { display: block; font-size: .9rem; }
+  .site .tb-links { order: 3; width: 100%; justify-content: space-between; }
+  .site .tb-links a { flex: 1; text-align: center; padding: 6px 4px; max-width: none; }
+}
+
+/* Judul, kartu, dan footer di halaman selain utama */
+.site:not(.home) header { text-align: left; }
+.site:not(.home) h1 { max-width: none; margin: 0 0 10px; font: 800 clamp(2.1rem, 6vw, 3.2rem)/1.05 Onest, system-ui, sans-serif; text-transform: none; letter-spacing: -.035em; filter: none; }
+.site:not(.home) h1 em { font-style: italic; color: #2b95ff; }
+.site:not(.home) main { padding-top: 32px; }
+.site .box, .site .panel { border-radius: 14px; box-shadow: none; }
+.faq section { margin-top: 14px; padding: 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+.faq h2 { font-size: 1.1rem; margin-bottom: 4px; }
+.faq section p { color: var(--muted); }
+.site .acct nav { justify-content: flex-start; }
+
+/* Tombol Install (PWA) */
+.site .tb-links button { padding: 8px 18px; border-radius: 9px; background: none; color: #6fb0ff; font-size: .86rem; font-weight: 700; }
+.site .tb-links button:hover { background: #14308a; color: #fff; }
+.install-dlg { margin: auto; width: min(340px, calc(100% - 32px)); padding: 18px; color: var(--ink); background: #0b1536; border: 1px solid var(--accent); border-radius: 16px; }
+.install-dlg::backdrop { background: rgba(2, 5, 16, .74); }
+.install-dlg h2 { font-size: 1.1rem; }
+.install-dlg ol { padding-left: 20px; margin-top: 10px; }
+.install-dlg li { margin-bottom: 6px; }
+.install-dlg form { display: block; max-width: none; margin: 14px 0 0; padding: 0; border: 0; background: none; box-shadow: none; }
+.install-dlg button { width: 100%; padding: 10px; }
+@media (max-width: 640px) { .site .tb-links button { flex: 1; padding: 6px 4px; } }
+
+/* HP: empat menu harus terbaca utuh */
+@media (max-width: 480px) { .site .tb-links a[href] { flex: 1 1 auto; max-width: none; padding-inline: 2px; font-size: .78rem; } }
+
+/* Tombol akun bulat setelah login */
+.tb-right .tb-acct.is-ava { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; overflow: hidden; border-radius: 50%; border: 2px solid #4d8dff; box-shadow: 0 0 12px #4d8dff66; }
+.tb-acct.is-ava > :not(.tb-ava) { display: none; }
+.tb-ava { display: grid; place-items: center; width: 100%; height: 100%; font-size: 1.1rem; font-weight: 800; line-height: 1; }
+.tb-ava img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+/* Navbar: tanpa menu Pengumuman dan lencana server */
+.topbar .tb-links a[href$="#pengumuman"], .topbar .tb-right .server { display: none !important; }
+
+/* Navbar HP: logo di kiri, akun dan tombol menu di kanan */
+.tb-menu { display: none; }
+@media (max-width: 640px) {
+  .site .topbar.has-menu { flex-wrap: nowrap; justify-content: space-between; z-index: 60; }
+  .topbar.has-menu .tb-right { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+  .topbar .tb-menu { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; color: #fff; background: #ffffff12; border: 1px solid #ffffff2e; border-radius: 14px; box-shadow: none; cursor: pointer; }
+  .tb-menu i, .tb-menu i::before, .tb-menu i::after { display: block; width: 20px; height: 2px; background: currentColor; border-radius: 2px; transition: transform .2s; }
+  .tb-menu i { position: relative; }
+  .tb-menu i::before, .tb-menu i::after { content: ""; position: absolute; left: 0; }
+  .tb-menu i::before { transform: translateY(-6px); }
+  .tb-menu i::after { transform: translateY(6px); }
+  .topbar.open .tb-menu i { background: transparent; }
+  .topbar.open .tb-menu i::before { background: #fff; transform: rotate(45deg); }
+  .topbar.open .tb-menu i::after { background: #fff; transform: rotate(-45deg); }
+  .site .topbar.has-menu .tb-links { display: none; }
+  .site .topbar.has-menu.open .tb-links { display: flex; flex-direction: column; align-items: stretch; gap: 4px; position: absolute; top: calc(100% + 8px); left: 0; right: 0; max-width: none; margin: 0; padding: 8px; overflow: visible; background: #0e1a4af7; border: 1px solid #ffffff2e; border-radius: 18px; box-shadow: 0 16px 36px #000a; }
+  .site .topbar.has-menu.open .tb-links > * { display: flex; align-items: center; justify-content: flex-start; gap: 12px; width: 100%; min-width: 0; padding: 14px 16px; box-sizing: border-box; font-size: 1rem; text-align: left; border-radius: 12px; }
+  .site .topbar.has-menu.open .tb-links > *::before { display: block; }
+}
+
+/* Menu akun di bawah avatar */
+.topbar .tb-right { position: relative; }
+.tb-drop { position: absolute; top: calc(100% + 12px); right: 0; z-index: 70; display: flex; flex-direction: column; gap: 4px; width: 200px; padding: 8px; box-sizing: border-box; background: #0e1a4af7; border: 1px solid #ffffff2e; border-radius: 18px; box-shadow: 0 16px 36px #000a; }
+.tb-drop[hidden] { display: none; }
+.tb-drop b { padding: 8px 12px 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #fff; border-bottom: 1px solid #ffffff1f; }
+.tb-drop > a, .tb-drop > .tb-out { display: block; width: 100%; box-sizing: border-box; margin: 0; padding: 12px; font: inherit; font-weight: 700; text-align: left; text-decoration: none; color: #eef2ff; background: none; border: 0; border-radius: 12px; box-shadow: none; cursor: pointer; }
+.tb-drop > a:hover, .tb-drop > .tb-out:hover { background: #ffffff14; }
+.tb-drop > .tb-out { color: #ff8585; }

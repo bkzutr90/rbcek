@@ -1,0 +1,16 @@
+.jasa-hero { text-align: center; padding: 34px 18px; border-radius: 24px; border: 1px solid #4d8dff55; background: linear-gradient(145deg, #4d8dff33, var(--panel) 60%); }
+.jasa-hero em { padding: 4px 12px; font-style: normal; font-size: .75rem; font-weight: 800; color: #fff; background: linear-gradient(180deg, #3d86ff, #1442e0); border-radius: 99px; }
+.jasa-hero h1 { margin: 14px 0 8px; line-height: 1.2; }
+.jasa-hero h1 i { font-style: normal; color: var(--accent); }
+.jasa-btn { display: inline-block; padding: 12px 22px; font: inherit; font-weight: 800; color: #fff; text-decoration: none; background: linear-gradient(180deg, #3d86ff, #1442e0); border: 0; border-radius: 14px; cursor: pointer; }
+.jasa-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 14px 0; }
+.jasa-grid section { padding: 18px; border-radius: 20px; border: 1px solid var(--line); background: var(--panel); }
+.jasa-judul { margin: 28px 0 12px; text-align: center; }
+.jasa-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; counter-reset: step; }
+.jasa-steps li { display: grid; grid-template-columns: 42px 1fr; column-gap: 14px; align-items: center; padding: 14px 16px; border-radius: 18px; border: 1px solid var(--line); background: var(--panel); counter-increment: step; }
+.jasa-steps li::before { content: counter(step); grid-row: span 2; display: grid; place-items: center; width: 42px; height: 42px; font-weight: 800; color: #fff; background: linear-gradient(180deg, #3d86ff, #1442e0); border-radius: 50%; }
+.jasa-steps span { color: var(--muted); font-size: .9rem; }
+.jasa-cta { margin: 18px 0; padding: 28px 18px; text-align: center; border-radius: 24px; border: 1px solid #4d8dff; background: linear-gradient(120deg, #2563ff55, var(--panel) 60%); box-shadow: 0 0 24px #2563ff44; }
+.jasa-cta h2 { margin: 0 0 4px; }
+.jasa-cta p { margin: 0 0 16px; color: var(--muted); }
+.jasa-hero .jasa-btn { margin-top: 14px; }

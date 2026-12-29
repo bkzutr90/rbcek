@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>Cek Akun Roblox by Ferrsyz</title>
+  <link href="https://fonts.googleapis.com/css2?family=Kalam:wght@700&family=Onest:wght@400;500;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/src/style.css" />
+  <link rel="stylesheet" href="/src/site.css" />
+  <link rel="stylesheet" href="/src/home.css" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="/icon-192.png" />
+  <meta name="theme-color" content="#050918" />
+  <script src="/pwa.js" defer></script>
+  <link rel="icon" href="/favicon.ico" />
+  <link rel="stylesheet" href="/src/bento.css" />
+</head>
+<body class="home site">
+  <div class="topbar">
+    <a class="tb-brand" href="/" aria-label="Beranda"><img src="/icon-192.png" alt="" width="44" height="44" /><span><b>Roblox <i>Checker</i></b><small>by Ferrsyz</small></span></a>
+    <div class="tb-links">
+      <a href="/" aria-current="page">Home</a>
+      <a href="/support">Bantuan</a>
+      <a href="/jasa">Jasa</a>
+      <a href="https://discord.gg/NE3Pnd8Qed" target="_blank" rel="noopener">Discord</a>
+    </div>
+    <div class="tb-right">
+      <span class="server" id="server" role="status"><i></i>Memeriksa server</span>
+      <a class="tb-acct" href="/akun"><span class="acct-label">Masuk</span></a>
+    </div>
+  </div>
+  <main>
+    <div class="home-grid">
+    <div class="home-main">
+    <header class="hero">
+      <img class="hero-art" src="/hero.webp" alt="" />
+      <p class="pill-cta">⚡ Cek akun Roblox sekarang!</p>
+      <h1>Roblox Account <em>Checker</em></h1>
+      <p class="lead">Cek informasi akun Roblox dengan cepat dan mudah, hasilnya dalam hitungan detik.</p>
+      <ul class="ticks"><li>Real-time</li><li>Gratis</li><li>Mudah dipakai</li></ul>
+    </header>
+    <form id="form">
+      <label class="field"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></svg><input id="username" aria-label="Username, ID, atau link profil Roblox" placeholder="Masukkan username Roblox…" autocomplete="off" spellcheck="false" maxlength="200" required /></label>
+      <button><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 5 5"/></svg>Cek sekarang</button>
+    </form>
+    </div>
+    <div class="home-result">
+    <p class="quota muted" id="quota" role="status" hidden></p>
+    <section id="result"></section>
+    </div>
+    <aside class="home-side">
+    <section class="announce" id="pengumuman" aria-labelledby="announce-title">
+      <h2 id="announce-title">📢 Pengumuman</h2>
+      <ol>
+        <li><div><strong>Dilarang membuat akun alt</strong><span>Satu orang cukup pakai satu akun. Jangan membuat akun tambahan.</span></div></li>
+        <li><div><strong>Kode redeem Premium gratis</strong><span>Join server Discord kami untuk dapat info kodenya.</span></div><a href="https://discord.gg/NE3Pnd8Qed" target="_blank" rel="noopener">Join Discord</a></li>
+        <li class="fixed-news"><div><strong>🎁 Mau Premium gratis 3 hari?</strong><span>Tulis ulasanmu. Kalau disetujui, Premium langsung aktif.</span></div><a href="/akun#bonus">Tulis ulasan</a></li>
+      </ol>
+    </section>
+    <a class="jasa-promo" href="/jasa"><em>Open jasa</em><b>Mau punya website atau bot Discord sendiri?</b><span>Saya bisa buatkan. Lihat jasanya →</span></a>
+    </aside>
+    </div>
+    <footer class="muted"><span>© 2026 Roblox Checker by Ferrsyz</span><a href="/privasi">Privasi &amp; FAQ</a></footer>
+  </main>
+  <dialog class="popup" id="news-popup" aria-labelledby="news-title">
+    <button class="popup-x" type="button" data-close aria-label="Tutup">×</button>
+    <h2 id="news-title">Kebijakan baru Roblox</h2>
+    <p class="muted">Sekarang cek akun perlu login. Gratis 3x per bulan, plus 4x setelah verifikasi akun Roblox, total 7x. Bisa juga cek lewat bot Discord dengan /cek, setelah Discord tertaut di halaman Akun (khusus Premium atau Roblox terverifikasi).</p>
+    <div class="popup-opts">
+      <button class="popup-opt popup-main" type="button" data-close autofocus>Mengerti</button>
+    </div>
+    <label class="dc-skip"><input type="checkbox" id="news-skip" /> Jangan tampilkan lagi hari ini</label>
+  </dialog>
+  <dialog class="popup" id="login-popup" aria-labelledby="login-title">
+    <button class="popup-x" type="button" data-close aria-label="Tutup">×</button>
+    <h2 id="login-title">Masuk untuk mengecek</h2>
+    <p class="muted">Cek akun perlu login. Akun gratis mendapat 3x cek setiap bulan, plus 4x lagi setelah verifikasi akun Roblox.</p>
+    <div class="popup-opts">
+      <a class="popup-opt popup-main" autofocus href="/akun">Masuk</a>
+      <a class="popup-opt" href="/akun?mode=daftar">Daftar gratis</a>
+    </div>
+  </dialog>
+  <dialog class="popup" id="verify-popup" aria-labelledby="verify-title">
+    <button class="popup-x" type="button" data-close aria-label="Tutup">×</button>
+    <h2 id="verify-title">Dapatkan 4x cek lagi</h2>
+    <p class="muted">Cek tanpa verifikasi bulan ini sudah habis. Verifikasi akun Roblox sekali saja (tempel kode di bio) untuk menambah jatah jadi 7x per bulan.</p>
+    <div class="popup-opts">
+      <a class="popup-opt popup-main" autofocus href="/akun#atur">Verifikasi sekarang</a>
+      <a class="popup-opt" href="/akun#premium">Berlangganan Premium</a>
+    </div>
+  </dialog>
+  <dialog class="popup" id="quota-popup" aria-labelledby="quota-title">
+    <button class="popup-x" type="button" data-close aria-label="Tutup">×</button>
+    <h2 id="quota-title">Kuota bulan ini habis</h2>
+    <p class="muted">7x cek gratis sudah terpakai. Kuota terisi lagi tanggal 1, atau berlangganan Premium untuk cek tanpa batas.</p>
+    <div class="popup-opts">
+      <a class="popup-opt popup-main" autofocus href="/akun#premium">Berlangganan Premium</a>
+      <button class="popup-opt" type="button" data-close>Nanti saja</button>
+    </div>
+  </dialog>
+  <script type="module" src="/src/main.js"></script>
+  <script src="/tiket-badge.js" defer></script>
+  <script src="/announce.js?v=7" defer></script>
+  <script src="/testimoni.js?v=7" defer></script>
+  <script src="/sponsor.js?v=4" defer></script>
+  <script src="/visitor.js?v=2" defer></script>
+  <script src="/akun-ava.js" defer></script>
+</body>
+</html>
