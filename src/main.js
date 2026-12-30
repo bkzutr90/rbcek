@@ -23,7 +23,8 @@ async function api(url, retry = true) {
   if (r.status === 401 && retry) { tok.exp = 0; return api(url, false) }
   return r
 }
-const num = (n) => (n == null ? '–' : n.toLocaleString('id-ID'))
+const tr = (s) => window.t?.(s) ?? s
+const num = (n) => (n == null ? '–' : n.toLocaleString(window.getLang?.() === 'en' ? 'en-US' : 'id-ID'))
 
 // Umur akun berdasarkan selisih kalender: tahun, bulan, hari
 function accountAge(from) {
@@ -42,8 +43,8 @@ function accountAge(from) {
 function localeName(code) {
   try {
     const [lang, region] = code.split(/[_-]/)
-    if (region) return new Intl.DisplayNames(['id'], { type: 'region' }).of(region.toUpperCase())
-    return new Intl.DisplayNames(['id'], { type: 'language' }).of(lang)
+    if (region) return new Intl.DisplayNames([window.getLang?.() || 'id'], { type: 'region' }).of(region.toUpperCase())
+    return new Intl.DisplayNames([window.getLang?.() || 'id'], { type: 'language' }).of(lang)
   } catch { return null }
 }
 
@@ -124,7 +125,7 @@ async function makeCard(u) {
   g.fillText(clip(g, u.displayName + (u.verified ? ' ✓' : ''), MAXW), X, 170)
   g.font = `400 28px ${F}`; g.fillStyle = '#95a5d1'
   g.fillText(clip(g, '@' + u.name, MAXW), X, 214)
-  if (u.banned) { g.font = `700 24px ${F}`; g.fillStyle = '#ff6b6b'; g.fillText('Akun diblokir', X, 250) }
+  if (u.banned) { g.font = `700 24px ${F}`; g.fillStyle = '#ff6b6b'; g.fillText(tr('Akun diblokir'), X, 250) }
 
   const boxes = [['Teman', u.friends], ['Pengikut', u.followers], ['Mengikuti', u.following]]
   const bw = Math.floor((MAXW - 32) / 3)
@@ -135,7 +136,7 @@ async function makeCard(u) {
     g.font = `700 40px ${F}`; g.fillStyle = '#eef3ff'
     g.fillText(clip(g, num(v), bw - 24), x + 18, 326)
     g.font = `400 20px ${F}`; g.fillStyle = '#95a5d1'
-    g.fillText(label, x + 18, 358)
+    g.fillText(tr(label), x + 18, 358)
   })
 
   const created = new Date(u.created)
@@ -146,8 +147,8 @@ async function makeCard(u) {
   ]
   facts.forEach(([k, v], i) => {
     const y = 438 + i * 44
-    g.font = `400 24px ${F}`; g.fillStyle = '#95a5d1'; g.fillText(k, X, y)
-    g.font = `500 24px ${F}`; g.fillStyle = '#eef3ff'; g.fillText(clip(g, v, MAXW - 170), X + 170, y)
+    g.font = `400 24px ${F}`; g.fillStyle = '#95a5d1'; g.fillText(tr(k), X, y)
+    g.font = `500 24px ${F}`; g.fillStyle = '#eef3ff'; g.fillText(clip(g, tr(v), MAXW - 170), X + 170, y)
   })
 
   g.font = `700 22px ${F}`; g.fillStyle = '#4d8dff'; g.textAlign = 'left'
