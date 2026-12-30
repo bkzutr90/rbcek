@@ -967,31 +967,9 @@ function bulkCard(u) {
 }
 
 function apiCard() {
-  const out = el('div', {}, el('p', { className: 'muted', textContent: 'Memuat…' }))
-  const draw = (d) => {
-    const ips = el('textarea', { rows: 3, value: d.ips.join('\n'), placeholder: 'Satu IP server per baris (maks. 5)', ariaLabel: 'IP whitelist' })
-    const button = (textContent, body, msg, className = '') => {
-      const b = el('button', { type: 'button', textContent, className })
-      b.addEventListener('click', () => run(b, 'Memproses…', async () => {
-        draw(await must(await post('apikey', body())))
-        toast.ok(msg)
-      }))
-      return b
-    }
-    out.replaceChildren(...[
-      el('p', { textContent: d.tail ? `Kunci aktif: rk_…${d.tail} · terpakai hari ini ${d.used}/${d.limit}` : 'Belum ada kunci API.' }),
-      d.key && el('p', { textContent: 'Salin sekarang, kunci ini hanya tampil sekali:' }),
-      d.key && codeBox(d.key),
-      button(d.tail ? 'Ganti kunci' : 'Buat kunci', () => ({ op: 'create' }), 'Kunci baru dibuat ✓'),
-      d.tail && button('Cabut kunci', () => ({ op: 'revoke' }), 'Kunci dicabut ✓', 'ghost'),
-      d.tail && ips,
-      d.tail && button('Simpan IP', () => ({ op: 'ips', ips: ips.value.split(/[\s,]+/) }), 'Whitelist disimpan ✓'),
-      d.tail && el('p', { className: 'muted fine', textContent: `IP perangkatmu sekarang: ${d.yourIp}. Isi dengan IP server yang akan memanggil API. Tanpa IP, semua permintaan ditolak.` }),
-      d.tail && codeBox(`curl -H "Authorization: Bearer KUNCI_API" "${location.origin}/api/v1/cek?username=Roblox"`),
-    ].filter(Boolean))
-  }
-  post('apikey').then(must).then(draw).catch((e) => out.replaceChildren(el('p', { className: 'muted', textContent: netError(e) })))
-  return card('API developer', el('p', { className: 'muted fine', textContent: 'Maks. 30 permintaan per menit dan 1.000 per hari. Jangan taruh kunci di kode browser.' }), out)
+  return card('API developer',
+    el('p', { className: 'muted', textContent: 'Kelola kunci API, whitelist IP, dan baca dokumentasinya.' }),
+    el('a', { href: '/docs', textContent: 'Buka halaman API' }))
 }
 
 function historyCard() {

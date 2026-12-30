@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dokumentasi API – Cek Akun Roblox</title>
+  <link href="https://fonts.googleapis.com/css2?family=Kalam:wght@700&family=Onest:wght@400;500;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/src/style.css" />
+  <link rel="stylesheet" href="/src/site.css" />
+  <link rel="stylesheet" href="/src/docs.css" />
+  <link rel="icon" href="/favicon.ico" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="/icon-192.png" />
+  <meta name="theme-color" content="#050918" />
+  <script src="/pwa.js" defer></script>
+</head>
+<body class="site">
+  <div class="topbar">
+    <a class="tb-brand" href="/" aria-label="Beranda"><img src="/icon-192.png" alt="" width="44" height="44" /><span><b>Roblox <i>Checker</i></b><small>by Ferrsyz</small></span></a>
+    <div class="tb-links">
+      <a href="/">Home</a>
+      <a href="/support">Bantuan</a>
+      <a href="/jasa">Jasa</a>
+      <a href="https://discord.gg/NE3Pnd8Qed" target="_blank" rel="noopener">Discord</a>
+    </div>
+    <div class="tb-right">
+      <a class="tb-acct" href="/akun"><span class="acct-label">Masuk</span></a>
+    </div>
+  </div>
+  <main class="docs">
+    <h1>Dokumentasi API</h1>
+    <p class="muted">Ambil data profil akun Roblox dari server-mu. Khusus pengguna Premium.</p>
+    <nav aria-label="Daftar isi"><a href="#mulai">Getting started</a><a href="#kunci">Kunci &amp; IP</a><a href="#base">Base URL</a><a href="#endpoint">Endpoint</a><a href="#request">Request</a><a href="#response">Response</a><a href="#error">Error &amp; limit</a></nav>
+    <section id="mulai">
+      <h2>Getting started</h2>
+      <ol><li>Masuk di <a href="/akun">halaman Akun</a> dengan akun Premium.</li><li>Buat kunci API di bawah, lalu salin. Kunci hanya tampil sekali.</li><li>Simpan IP publik server yang akan memanggil API.</li><li>Kirim request dari server tersebut.</li></ol>
+    </section>
+    <section id="kunci">
+      <h2>Kunci &amp; IP</h2>
+      <div id="key"><p class="muted">Memuat…</p></div>
+    </section>
+    <section id="base">
+      <h2>Base URL</h2>
+      <pre><code><span data-origin></span>/api/v1</code></pre>
+    </section>
+    <section id="endpoint">
+      <h2>Endpoint</h2>
+      <p class="route"><b>GET</b> <code>/cek</code></p><p>Mengembalikan profil satu akun Roblox berdasarkan username. Hanya metode GET yang didukung; POST dan metode lain dijawab 405.</p>
+    </section>
+    <section id="request">
+      <h2>Request</h2>
+      <h3>Query params</h3><div class="scroll"><table><thead><tr><th>Nama</th><th>Tipe</th><th>Wajib</th><th>Keterangan</th></tr></thead><tbody><tr><td><code>username</code></td><td>string</td><td>Ya</td><td>3–20 karakter: huruf, angka, atau _</td></tr></tbody></table></div><h3>Headers</h3><div class="scroll"><table><thead><tr><th>Header</th><th>Wajib</th><th>Nilai</th></tr></thead><tbody><tr><td><code>Authorization</code></td><td>Ya</td><td><code>Bearer KUNCI_API</code></td></tr></tbody></table></div><h3>Request body</h3><p>Tidak ada. Endpoint ini GET, jadi semua input lewat query params.</p><h3>Contoh request</h3><div class="tabs" role="group" aria-label="Bahasa"><button type="button" data-lang="curl" aria-pressed="true">cURL</button><button type="button" data-lang="js" aria-pressed="false">Node.js</button><button type="button" data-lang="py" aria-pressed="false">Python</button></div><pre id="sample"><code></code></pre>
+    </section>
+    <section id="response">
+      <h2>Response</h2>
+      <h3>200 OK</h3><p class="muted">Contoh bentuk data; angka dan teksnya ilustrasi.</p><pre><code>{
+  "id": 1,
+  "name": "Roblox",
+  "displayName": "Roblox",
+  "description": "Bio akun",
+  "created": "2006-02-27T21:06:40.3Z",
+  "banned": false,
+  "verified": true,
+  "friends": 0,
+  "followers": 1000,
+  "followings": 0,
+  "avatar": "https://tr.rbxcdn.com/..."
+}</code></pre><div class="scroll"><table><thead><tr><th>Field</th><th>Tipe</th><th>Keterangan</th></tr></thead><tbody><tr><td><code>id</code></td><td>number</td><td>User ID Roblox</td></tr><tr><td><code>name</code></td><td>string</td><td>Username</td></tr><tr><td><code>displayName</code></td><td>string</td><td>Nama tampilan</td></tr><tr><td><code>description</code></td><td>string</td><td>Bio</td></tr><tr><td><code>created</code></td><td>string</td><td>Tanggal dibuat (ISO 8601)</td></tr><tr><td><code>banned</code></td><td>boolean</td><td>Akun diblokir Roblox</td></tr><tr><td><code>verified</code></td><td>boolean</td><td>Punya badge verifikasi</td></tr><tr><td><code>friends</code></td><td>number | null</td><td>Jumlah teman</td></tr><tr><td><code>followers</code></td><td>number | null</td><td>Jumlah pengikut</td></tr><tr><td><code>followings</code></td><td>number | null</td><td>Jumlah diikuti</td></tr><tr><td><code>avatar</code></td><td>string | null</td><td>URL gambar avatar 420×420</td></tr></tbody></table></div><p>Nilai <code>null</code> berarti data itu gagal diambil dari Roblox.</p><h3>Contoh error</h3><pre><code>{ "error": "Kunci API tidak valid." }</code></pre>
+    </section>
+    <section id="error">
+      <h2>Error &amp; limit</h2>
+      <div class="scroll"><table><thead><tr><th>Status</th><th>Penyebab</th></tr></thead><tbody><tr><td>400</td><td>Username tidak valid</td></tr><tr><td>401</td><td>Kunci API salah atau sudah dicabut</td></tr><tr><td>402</td><td>Premium sudah berakhir</td></tr><tr><td>403</td><td>IP belum di whitelist, atau akun diblokir</td></tr><tr><td>404</td><td>Akun Roblox tidak ditemukan</td></tr><tr><td>405</td><td>Metode selain GET</td></tr><tr><td>429</td><td>Melewati batas request</td></tr><tr><td>502</td><td>Gagal mengambil data dari Roblox, coba lagi</td></tr></tbody></table></div><p>Batas: 30 request per menit dan 1.000 per hari (reset 00.00 WIB). Jangan taruh kunci di kode browser.</p>
+    </section>
+    <footer class="muted"><span>© 2026 Roblox Checker by Ferrsyz</span><a href="/privasi">Privasi &amp; FAQ</a></footer>
+  </main>
+  <script type="module" src="/src/docs.js"></script>
+  <script src="/tiket-badge.js" defer></script>
+  <script src="/akun-ava.js" defer></script>
+</body>
+</html>

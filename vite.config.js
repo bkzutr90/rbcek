@@ -16,10 +16,10 @@ import { resolve } from 'node:path'
 
 // Menjalankan /api/user saat `npm run dev` (di Vercel otomatis jadi function)
 // /admin -> /admin.html, /akun -> /akun.html (di Vercel ditangani cleanUrls di vercel.json)
-const pages = { admin: '/admin.html', akun: '/akun.html', privasi: '/privasi.html', support: '/support.html', jasa: '/jasa.html', suspended: '/suspended.html' }
+const pages = { admin: '/admin.html', akun: '/akun.html', privasi: '/privasi.html', support: '/support.html', jasa: '/jasa.html', docs: '/docs.html', suspended: '/suspended.html' }
 const adminRoute = (req, _res, next) => {
   req.url = req.url.replace(/^\/admin\/user_info\/?(?=\?|$)/, '/admin/user_info.html')
-  const m = /^\/(admin|akun|privasi|support|jasa|suspended)\/?(\?|$)/.exec(req.url)
+  const m = /^\/(admin|akun|privasi|support|jasa|docs|suspended)\/?(\?|$)/.exec(req.url)
   if (m) req.url = pages[m[1]] + (req.url.split('?')[1] ? '?' + req.url.split('?')[1] : '')
   next()
 }
@@ -50,6 +50,6 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [devApi],
     // Tiga halaman: situs publik, akun/profil, dan dashboard owner
-    build: { rollupOptions: { input: { main: resolve('index.html'), admin: resolve('admin.html'), akun: resolve('akun.html'), privasi: resolve('privasi.html'), support: resolve('support.html'), jasa: resolve('jasa.html'), suspended: resolve('suspended.html'), userInfo: resolve('admin/user_info.html') } } },
+    build: { rollupOptions: { input: { main: resolve('index.html'), admin: resolve('admin.html'), akun: resolve('akun.html'), privasi: resolve('privasi.html'), support: resolve('support.html'), jasa: resolve('jasa.html'), docs: resolve('docs.html'), suspended: resolve('suspended.html'), userInfo: resolve('admin/user_info.html') } } },
   }
 })

@@ -1,0 +1,23 @@
+.docs { max-width: 860px; margin: 0 auto; padding: 20px 14px 40px; }
+.docs h1 { font-size: 2rem; }
+.docs nav { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 16px 0; }
+.docs a { color: var(--accent); }
+.docs section { padding: 24px 0; border-top: 1px solid var(--line); scroll-margin-top: 80px; }
+.docs h2 { font-size: 1.35rem; margin-bottom: 12px; }
+.docs h3 { font-size: 1rem; margin: 20px 0 8px; }
+.docs ol { padding-left: 20px; }
+.docs p { margin: 8px 0; }
+.docs pre { margin: 8px 0; padding: 14px; overflow-x: auto; background: #0a1230; border: 1px solid var(--line); border-radius: 10px; font-size: .85rem; }
+.docs .scroll { overflow-x: auto; }
+.docs table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.docs th, .docs td { text-align: left; padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.docs .route b { background: #1442e0; border-radius: 6px; padding: 3px 10px; margin-right: 8px; }
+.docs button { padding: 10px 16px; background: transparent; color: var(--ink); border: 1px solid var(--line); border-radius: 10px; }
+.docs button.primary, .docs .tabs button[aria-pressed="true"] { background: #1442e0; border-color: #4d8dff; }
+.docs .row { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.docs .tabs { display: flex; gap: 8px; }
+.docs .newkey { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.docs .newkey code { overflow-wrap: anywhere; padding: 10px 14px; background: #0a1230; border: 1px solid var(--accent); border-radius: 10px; }
+.docs label { display: block; font-weight: 700; margin: 18px 0 6px; }
+.docs textarea { box-sizing: border-box; display: block; width: 100%; resize: vertical; padding: 12px 14px; font: .95rem ui-monospace, monospace; color: var(--ink); background: #0a1230; border: 1px solid var(--line); border-radius: 10px; }
+.docs textarea:focus { outline: 2px solid var(--accent); }
