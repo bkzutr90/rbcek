@@ -13,6 +13,10 @@
   ],
   "rewrites": [
     {
+      "source": "/api/v1/cek",
+      "destination": "/api/misc?fn=v1"
+    },
+    {
       "source": "/api/token",
       "destination": "/api/misc?fn=token"
     },

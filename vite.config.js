@@ -11,6 +11,7 @@ import auth from './api/auth.js'
 import tako from './api/tako.js'
 import users from './api/users.js'
 import discord from './api/discord.js'
+import v1 from './api/_apikey.js'
 import { resolve } from 'node:path'
 
 // Menjalankan /api/user saat `npm run dev` (di Vercel otomatis jadi function)
@@ -28,7 +29,7 @@ const devApi = {
   configurePreviewServer(server) { server.middlewares.use(adminRoute) },
   configureServer(server) {
     server.middlewares.use(adminRoute)
-    for (const [path, handler] of [['/api/user', user], ['/api/list', list], ['/api/recent', recent], ['/api/hit', hit], ['/api/stats', stats], ['/api/ip', ip], ['/api/img', img], ['/api/token', token], ['/api/auth', auth], ['/api/tako', tako], ['/api/users', users], ['/api/discord', discord]])
+    for (const [path, handler] of [['/api/user', user], ['/api/list', list], ['/api/recent', recent], ['/api/hit', hit], ['/api/stats', stats], ['/api/ip', ip], ['/api/img', img], ['/api/token', token], ['/api/auth', auth], ['/api/tako', tako], ['/api/users', users], ['/api/discord', discord], ['/api/v1/cek', v1]])
     server.middlewares.use(path, (req, res) => {
       req.query = Object.fromEntries(new URL(req.url, 'http://x').searchParams)
       res.status = (c) => ((res.statusCode = c), res)
