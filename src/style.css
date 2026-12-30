@@ -403,7 +403,7 @@ footer .fine { margin-top: 6px; }
 .tutor video { display: block; width: 100%; max-height: 66vh; background: #000; border-radius: 10px; }
 
 /* Tombol tanpa class di /akun dulu teks putih di atas latar putih. :where() menjaga aturan khusus (tab, form, dll.) tetap menang. */
-button:where(.acct button:not([class])) { background: linear-gradient(180deg, #3d86ff, #1442e0); color: #fff; font-weight: 700; }
+button:where(.acct button:not([class]), .acct button[class=""]) { background: linear-gradient(180deg, #3d86ff, #1442e0); color: #fff; font-weight: 700; }
 
 /* ---- /admin/user_info ---- */
 .uinfo .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 14px 0; }
