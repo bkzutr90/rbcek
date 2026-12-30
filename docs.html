@@ -30,30 +30,24 @@
   <main class="docs">
     <h1>Dokumentasi API</h1>
     <p class="muted">Ambil data profil akun Roblox dari server-mu. Khusus pengguna Premium.</p>
-    <nav aria-label="Daftar isi"><a href="#mulai">Getting started</a><a href="#kunci">Kunci &amp; IP</a><a href="#base">Base URL</a><a href="#endpoint">Endpoint</a><a href="#request">Request</a><a href="#response">Response</a><a href="#error">Error &amp; limit</a></nav>
+    <nav aria-label="Daftar isi"><a href="#mulai">Mulai</a><a href="#kunci">Kunci &amp; IP</a><a href="#request">Request</a><a href="#response">Response</a></nav>
     <section id="mulai">
-      <h2>Getting started</h2>
-      <ol><li>Masuk di <a href="/akun">halaman Akun</a> dengan akun Premium.</li><li>Buat kunci API di bawah, lalu salin. Kunci hanya tampil sekali.</li><li>Simpan IP publik server yang akan memanggil API.</li><li>Kirim request dari server tersebut.</li></ol>
+      <ol><li><a href="#kunci">Buat kunci API</a> (akun Premium).</li><li>Simpan IP server kamu.</li><li>Kirim <a href="#request">request</a> dari server itu.</li></ol>
     </section>
     <section id="kunci">
-      <h2>Kunci &amp; IP</h2>
       <div id="key"><p class="muted">Memuat…</p></div>
     </section>
-    <section id="base">
-      <h2>Base URL</h2>
-      <pre><code><span data-origin></span>/api/v1</code></pre>
-    </section>
-    <section id="endpoint">
-      <h2>Endpoint</h2>
-      <p class="route"><b>GET</b> <code>/cek</code></p><p>Mengembalikan profil satu akun Roblox berdasarkan username. Hanya metode GET yang didukung; POST dan metode lain dijawab 405.</p>
-    </section>
     <section id="request">
-      <h2>Request</h2>
-      <h3>Query params</h3><div class="scroll"><table><thead><tr><th>Nama</th><th>Tipe</th><th>Wajib</th><th>Keterangan</th></tr></thead><tbody><tr><td><code>username</code></td><td>string</td><td>Ya</td><td>3–20 karakter: huruf, angka, atau _</td></tr></tbody></table></div><h3>Headers</h3><div class="scroll"><table><thead><tr><th>Header</th><th>Wajib</th><th>Nilai</th></tr></thead><tbody><tr><td><code>Authorization</code></td><td>Ya</td><td><code>Bearer KUNCI_API</code></td></tr></tbody></table></div><h3>Request body</h3><p>Tidak ada. Endpoint ini GET, jadi semua input lewat query params.</p><h3>Contoh request</h3><div class="tabs" role="group" aria-label="Bahasa"><button type="button" data-lang="curl" aria-pressed="true">cURL</button><button type="button" data-lang="js" aria-pressed="false">Node.js</button><button type="button" data-lang="py" aria-pressed="false">Python</button></div><pre id="sample"><code></code></pre>
+      <p class="route"><b>GET</b> <code><span data-origin></span>/api/v1/cek</code></p>
+      <div class="tabs" role="group" aria-label="Bahasa"><button type="button" data-lang="curl" aria-pressed="true">cURL</button><button type="button" data-lang="js" aria-pressed="false">Node.js</button><button type="button" data-lang="py" aria-pressed="false">Python</button></div>
+      <pre id="sample"><code></code></pre>
+      <details><summary>Query params</summary><p><code>username</code> (string, wajib): 3–20 huruf, angka, atau _</p></details>
+      <details><summary>Headers</summary><p><code>Authorization: Bearer KUNCI_API</code> (wajib)</p></details>
+      <details><summary>Request body</summary><p>Tidak ada. Hanya metode GET.</p></details>
+      
     </section>
     <section id="response">
-      <h2>Response</h2>
-      <h3>200 OK</h3><p class="muted">Contoh bentuk data; angka dan teksnya ilustrasi.</p><pre><code>{
+      <details open><summary>200 Berhasil</summary><pre><code>{
   "id": 1,
   "name": "Roblox",
   "displayName": "Roblox",
@@ -64,12 +58,19 @@
   "friends": 0,
   "followers": 1000,
   "followings": 0,
-  "avatar": "https://tr.rbxcdn.com/..."
-}</code></pre><div class="scroll"><table><thead><tr><th>Field</th><th>Tipe</th><th>Keterangan</th></tr></thead><tbody><tr><td><code>id</code></td><td>number</td><td>User ID Roblox</td></tr><tr><td><code>name</code></td><td>string</td><td>Username</td></tr><tr><td><code>displayName</code></td><td>string</td><td>Nama tampilan</td></tr><tr><td><code>description</code></td><td>string</td><td>Bio</td></tr><tr><td><code>created</code></td><td>string</td><td>Tanggal dibuat (ISO 8601)</td></tr><tr><td><code>banned</code></td><td>boolean</td><td>Akun diblokir Roblox</td></tr><tr><td><code>verified</code></td><td>boolean</td><td>Punya badge verifikasi</td></tr><tr><td><code>friends</code></td><td>number | null</td><td>Jumlah teman</td></tr><tr><td><code>followers</code></td><td>number | null</td><td>Jumlah pengikut</td></tr><tr><td><code>followings</code></td><td>number | null</td><td>Jumlah diikuti</td></tr><tr><td><code>avatar</code></td><td>string | null</td><td>URL gambar avatar 420×420</td></tr></tbody></table></div><p>Nilai <code>null</code> berarti data itu gagal diambil dari Roblox.</p><h3>Contoh error</h3><pre><code>{ "error": "Kunci API tidak valid." }</code></pre>
-    </section>
-    <section id="error">
-      <h2>Error &amp; limit</h2>
-      <div class="scroll"><table><thead><tr><th>Status</th><th>Penyebab</th></tr></thead><tbody><tr><td>400</td><td>Username tidak valid</td></tr><tr><td>401</td><td>Kunci API salah atau sudah dicabut</td></tr><tr><td>402</td><td>Premium sudah berakhir</td></tr><tr><td>403</td><td>IP belum di whitelist, atau akun diblokir</td></tr><tr><td>404</td><td>Akun Roblox tidak ditemukan</td></tr><tr><td>405</td><td>Metode selain GET</td></tr><tr><td>429</td><td>Melewati batas request</td></tr><tr><td>502</td><td>Gagal mengambil data dari Roblox, coba lagi</td></tr></tbody></table></div><p>Batas: 30 request per menit dan 1.000 per hari (reset 00.00 WIB). Jangan taruh kunci di kode browser.</p>
+  "avatar": "https://tr.rbxcdn.com/...",
+  "full": "https://roblox-checker-pi.vercel.app/?u=Roblox"
+}</code></pre><details><summary>Arti field</summary><ul><li><code>id</code> User ID</li><li><code>name</code> username</li><li><code>displayName</code> nama tampilan</li><li><code>description</code> bio</li><li><code>created</code> tanggal dibuat</li><li><code>banned</code> diblokir Roblox</li><li><code>verified</code> badge verifikasi</li><li><code>friends, followers, followings</code> jumlah, bisa null</li><li><code>avatar</code> URL gambar, bisa null</li><li><code>full</code> halaman lengkap di website</li></ul></details>
+      </details>
+      <details><summary>400 Username tidak valid</summary><pre><code>{ "error": "Parameter username tidak valid." }</code></pre></details>
+      <details><summary>401 Kunci salah</summary><pre><code>{ "error": "Kunci API tidak valid." }</code></pre></details>
+      <details><summary>402 Premium berakhir</summary><pre><code>{ "error": "Premium sudah berakhir." }</code></pre></details>
+      <details><summary>403 IP atau akun ditolak</summary><pre><code>{ "error": "IP 203.0.113.10 belum ada di whitelist." }</code></pre><pre><code>{ "error": "Akun diblokir." }</code></pre></details>
+      <details><summary>404 Akun tidak ditemukan</summary><pre><code>{ "error": "Akun Roblox tidak ditemukan." }</code></pre></details>
+      <details><summary>405 Metode salah</summary><pre><code>{ "error": "Metode tidak diizinkan." }</code></pre></details>
+      <details><summary>429 Kena limit</summary><pre><code>{ "error": "Maksimal 30 permintaan per menit." }</code></pre><pre><code>{ "error": "Batas 1000 permintaan per hari habis." }</code></pre><pre><code>{ "error": "Terlalu banyak permintaan." }</code></pre></details>
+      <details><summary>502 Roblox gagal</summary><pre><code>{ "error": "Gagal mengambil data. Coba lagi." }</code></pre></details>
+      <p class="muted">Limit: 30 per menit, 1.000 per hari (reset 00.00 WIB).</p>
     </section>
     <footer class="muted"><span>© 2026 Roblox Checker by Ferrsyz</span><a href="/privasi">Privasi &amp; FAQ</a></footer>
   </main>

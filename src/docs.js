@@ -45,6 +45,20 @@ const pick = (lang) => {
 tabs.forEach((b) => b.addEventListener('click', () => pick(b.dataset.lang)))
 pick('curl')
 
+// Tab halaman: satu bagian tampil, mengikuti #hash
+const links = [...document.querySelectorAll('.docs nav a')]
+function openTab() {
+  const current = links.find((a) => a.hash === location.hash) || links[0]
+  links.forEach((a) => {
+    const on = a === current
+    a.toggleAttribute('aria-current', on)
+    $(a.hash).hidden = !on
+  })
+  current.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+}
+addEventListener('hashchange', openTab)
+openTab()
+
 const box = $('#key')
 const netError = (e) => (e instanceof TypeError || e instanceof SyntaxError ? 'Gagal terhubung ke server. Coba lagi.' : e.message)
 async function call(body) {
@@ -68,13 +82,37 @@ function newKey(key) {
   copy.addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(key); toast.ok('Tersalin ✓') } catch { toast.error('Gagal menyalin, salin manual.') }
   })
-  return el('div', {}, el('p', { textContent: 'Salin sekarang, kunci ini hanya tampil sekali:' }), el('div', { className: 'newkey' }, el('code', { textContent: key }), copy))
+  return el('div', {}, el('p', { textContent: 'Kunci API kamu. Jangan dibagikan:' }), el('div', { className: 'newkey' }, el('code', { textContent: key }), copy))
+}
+// Tampilkan kunci: minta kode lewat DM bot, lalu masukkan di sini
+function reveal(d) {
+  if (!d.canShow) return el('p', { className: 'muted', textContent: 'Untuk bisa menampilkan kunci lagi, ganti kunci sekali.' })
+  if (!d.discord) return el('p', {}, 'Untuk menampilkan kunci, ', el('a', { href: '/akun', textContent: 'tautkan Discord di halaman Akun' }), '.')
+  const input = el('input', { inputMode: 'numeric', maxLength: 6, placeholder: 'Kode 6 digit', ariaLabel: 'Kode dari bot', autocomplete: 'one-time-code' })
+  const act = (b, fn) => b.addEventListener('click', async () => {
+    b.disabled = true
+    toast.loading('Memproses…')
+    try { await fn() } catch (e) { toast.error(netError(e)) } finally { toast.done(); b.disabled = false }
+  })
+  const send = el('button', { type: 'button', textContent: 'Tampilkan kunci' })
+  const open = el('button', { type: 'button', className: 'primary', textContent: 'Verifikasi' })
+  const form = el('div', { className: 'row', hidden: true }, input, open)
+  act(send, async () => {
+    await call({ op: 'code' })
+    form.hidden = false
+    send.textContent = 'Kirim ulang kode'
+    input.focus()
+    toast.ok('Kode dikirim ke DM Discord ✓')
+  })
+  act(open, async () => draw(await call({ op: 'show', code: input.value })))
+  return el('div', {}, el('div', { className: 'row' }, send), form)
 }
 function draw(d) {
   const ips = el('textarea', { id: 'ips', rows: 4, value: d.ips.join('\n'), placeholder: 'Satu IP per baris, maks. 5' })
   box.replaceChildren(...[
     el('p', { textContent: d.tail ? `Kunci aktif: rk_…${d.tail}. Terpakai hari ini ${d.used} dari ${d.limit}.` : 'Belum ada kunci API.' }),
     d.key && newKey(d.key),
+    d.tail && !d.key && reveal(d),
     el('div', { className: 'row' }, ...[
       button(d.tail ? 'Ganti kunci' : 'Buat kunci', () => ({ op: 'create' }), 'Kunci baru dibuat ✓', 'primary', d.tail && 'Ganti kunci? Kunci lama langsung tidak berlaku.'),
       d.tail && button('Cabut kunci', () => ({ op: 'revoke' }), 'Kunci dicabut ✓', '', 'Cabut kunci? Semua request dengan kunci ini akan ditolak.'),
