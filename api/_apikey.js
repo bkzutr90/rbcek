@@ -38,11 +38,14 @@ export async function manageKey(req, res, me) {
   const body = await readBody(req)
   let key
   if (body.op === 'create') {
+    // Tanpa API_SECRET kunci tidak bisa disimpan untuk ditampilkan nanti
+    if (!process.env.API_SECRET) return res.status(503).json({ error: 'API_SECRET belum diatur di server.' })
     if (me.api?.hash) await db.del('ak:' + me.api.hash)
     key = 'rk_' + randomBytes(24).toString('base64url')
     me.api = { hash: sha(key), tail: key.slice(-4), ips: me.api?.ips || [], enc: seal(key), at: Date.now() }
     await db.set('ak:' + me.api.hash, me.name)
     await saveUser(me)
+    key = undefined // tidak dikirim: melihatnya wajib verifikasi Discord
   } else if (body.op === 'code' || body.op === 'show') {
     const bad = (code, error) => res.status(code).json({ error })
     if (!me.api?.enc) return bad(400, 'Kunci ini belum bisa ditampilkan. Ganti kunci sekali dulu.')

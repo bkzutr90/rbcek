@@ -77,42 +77,40 @@ function button(textContent, body, done, className, ask) {
   })
   return b
 }
-function newKey(key) {
-  const copy = el('button', { type: 'button', textContent: 'Salin' })
-  copy.addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(key); toast.ok('Tersalin ✓') } catch { toast.error('Gagal menyalin, salin manual.') }
-  })
-  return el('div', {}, el('p', { textContent: 'Kunci API kamu. Jangan dibagikan:' }), el('div', { className: 'newkey' }, el('code', { textContent: key }), copy))
-}
-// Tampilkan kunci: minta kode lewat DM bot, lalu masukkan di sini
-function reveal(d) {
-  if (!d.canShow) return el('p', { className: 'muted', textContent: 'Untuk bisa menampilkan kunci lagi, ganti kunci sekali.' })
-  if (!d.discord) return el('p', {}, 'Untuk menampilkan kunci, ', el('a', { href: '/akun', textContent: 'tautkan Discord di halaman Akun' }), '.')
+// Kunci tersembunyi secara default. Menampilkannya wajib lewat kode DM dari bot.
+function keyView(d) {
+  const code = el('code', { textContent: d.key || `rk_••••••••••••${d.tail}` })
+  const main = el('button', { type: 'button', textContent: d.key ? 'Salin' : 'Tampilkan' })
+  const hint = el('p', { className: 'muted', hidden: true })
   const input = el('input', { inputMode: 'numeric', maxLength: 6, placeholder: 'Kode 6 digit', ariaLabel: 'Kode dari bot', autocomplete: 'one-time-code' })
-  const act = (b, fn) => b.addEventListener('click', async () => {
-    b.disabled = true
-    toast.loading('Memproses…')
-    try { await fn() } catch (e) { toast.error(netError(e)) } finally { toast.done(); b.disabled = false }
+  const verify = el('button', { type: 'button', className: 'primary', textContent: 'Verifikasi' })
+  const form = el('div', { className: 'row', hidden: true }, input, verify)
+  const act = (btn, fn) => btn.addEventListener('click', async () => {
+    btn.disabled = true
+    try { await fn() } catch (e) { toast.error(netError(e)) } finally { toast.done(); btn.disabled = false }
   })
-  const send = el('button', { type: 'button', textContent: 'Tampilkan kunci' })
-  const open = el('button', { type: 'button', className: 'primary', textContent: 'Verifikasi' })
-  const form = el('div', { className: 'row', hidden: true }, input, open)
-  act(send, async () => {
+  act(main, async () => {
+    if (d.key) { await navigator.clipboard.writeText(d.key); return toast.ok('Tersalin ✓') }
+    hint.hidden = false
+    if (!d.discord) return hint.replaceChildren('Wajib tautkan Discord dulu. ', el('a', { href: '/akun', textContent: 'Tautkan di halaman Akun' }), '.')
+    if (!d.canShow) return hint.replaceChildren('Kunci ini dibuat dengan versi lama. Klik "Ganti kunci" sekali, lalu klik "Tampilkan".')
+    toast.loading('Mengirim kode…')
     await call({ op: 'code' })
+    hint.replaceChildren('Masukkan kode yang dikirim bot ke DM Discord kamu.')
     form.hidden = false
-    send.textContent = 'Kirim ulang kode'
+    main.textContent = 'Kirim ulang kode'
     input.focus()
-    toast.ok('Kode dikirim ke DM Discord ✓')
   })
-  act(open, async () => draw(await call({ op: 'show', code: input.value })))
-  return el('div', {}, el('div', { className: 'row' }, send), form)
+  act(verify, async () => draw(await call({ op: 'show', code: input.value })))
+  const hide = d.key && el('button', { type: 'button', textContent: 'Sembunyikan' })
+  if (hide) hide.addEventListener('click', () => draw({ ...d, key: undefined }))
+  return el('div', {}, el('div', { className: 'newkey' }, ...[code, main, hide].filter(Boolean)), hint, form)
 }
 function draw(d) {
   const ips = el('textarea', { id: 'ips', rows: 4, value: d.ips.join('\n'), placeholder: 'Satu IP per baris, maks. 5' })
   box.replaceChildren(...[
     el('p', { textContent: d.tail ? `Kunci aktif: rk_…${d.tail}. Terpakai hari ini ${d.used} dari ${d.limit}.` : 'Belum ada kunci API.' }),
-    d.key && newKey(d.key),
-    d.tail && !d.key && reveal(d),
+    d.tail && keyView(d),
     el('div', { className: 'row' }, ...[
       button(d.tail ? 'Ganti kunci' : 'Buat kunci', () => ({ op: 'create' }), 'Kunci baru dibuat ✓', 'primary', d.tail && 'Ganti kunci? Kunci lama langsung tidak berlaku.'),
       d.tail && button('Cabut kunci', () => ({ op: 'revoke' }), 'Kunci dicabut ✓', '', 'Cabut kunci? Semua request dengan kunci ini akan ditolak.'),
