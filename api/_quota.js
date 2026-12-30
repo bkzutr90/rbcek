@@ -10,7 +10,7 @@ import { clientInfo } from './_stats.js'
 export const FREE_LIMIT = 7
 export const BASIC_LIMIT = 3 // tanpa verifikasi
 const IP_LIMIT = 9 // cek tanpa verifikasi per jaringan (longgar: banyak pengguna seluler berbagi IP)
-const RECHECK_TTL = 3600 // akun Roblox yang sama boleh dibuka ulang 1 jam tanpa memotong kuota
+const OPEN_TTL = 3600 // setelah dicek, tab teman/item akun itu bisa dibuka selama 1 jam
 const KEEP = 40 * 86400
 
 const month = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 7)
@@ -57,7 +57,6 @@ export async function hasOpened(u, id) {
 export async function reserve(u, id, req) {
   const noop = async () => {}
   if (isPremium(u)) return { commit: noop, refund: noop }
-  if (await db.get(openKey(u.name, id))) return { commit: noop, refund: noop }
   await syncQuota(u)
   const list = counters(u, req)
   const refund = () => Promise.all(list.map(([k]) => db.decr(k)))
@@ -66,5 +65,5 @@ export async function reserve(u, id, req) {
     await refund()
     return null
   }
-  return { commit: () => db.set(openKey(u.name, id), '1', { ex: RECHECK_TTL }), refund }
+  return { commit: () => db.set(openKey(u.name, id), '1', { ex: OPEN_TTL }), refund }
 }
