@@ -1,4 +1,4 @@
-.tst-box { position: fixed; inset: calc(14px + env(safe-area-inset-top, 0px)) 12px auto; width: auto; height: auto; margin: 0; padding: 0; border: 0; background: none; overflow: visible; z-index: 100; pointer-events: none; }
+.tst-box { position: fixed; inset: calc(92px + env(safe-area-inset-top, 0px)) 12px auto; width: auto; height: auto; margin: 0; padding: 0; border: 0; background: none; overflow: visible; z-index: 100; pointer-events: none; }
 .tst { display: flex; align-items: center; gap: 10px; width: fit-content; max-width: min(420px, 100%); margin: 0 auto; padding: 10px 8px 10px 14px; color: var(--text, #fff); background: var(--panel, #0e1630); border: 1px solid var(--line, #24325c); border-radius: 14px; box-shadow: 0 8px 28px #000a; pointer-events: auto; animation: tst-in .25s ease; }
 .tst::before { content: ""; flex: none; width: 10px; height: 10px; border-radius: 50%; background: #4d8dff; }
 .tst-ok::before { background: #2ee36b; }
