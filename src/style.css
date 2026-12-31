@@ -477,3 +477,12 @@ button:where(.acct button:not([class]), .acct button[class=""]) { background: li
 .utabs { flex-wrap: nowrap; overflow-x: auto; min-width: 0; max-width: 100%; scrollbar-width: none; overscroll-behavior-x: contain; }
 .utabs::-webkit-scrollbar { display: none; }
 .utabs button.ghost { flex: none; white-space: nowrap; }
+
+/* ---- Gratis vs Premium: teaser dan fitur terkunci ---- */
+.unlock { display: inline-block; margin: 6px 0; font-weight: 600; }
+.teaser { font-size: 1.15rem; font-weight: 700; }
+.teaser:empty { display: none; }
+.sample summary { cursor: pointer; }
+.compare { margin: 10px 0; }
+.compare td, .compare th { white-space: normal; }
+.friend-search { width: 100%; margin-bottom: 10px; }

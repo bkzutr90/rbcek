@@ -227,6 +227,7 @@ function render(u) {
       el('p', { className: 'bio', textContent: u.description || 'Bio kosong atau tidak tersedia.' }),
       el('h3', { textContent: 'Nama pengguna sebelumnya' }),
       el('p', { className: 'bio', textContent: u.history == null ? (u.banned ? 'Tidak tersedia (akun dibanned).' : 'Tidak dapat dimuat.') : u.history.join(', ') || 'Tidak ada.' }),
+      u.historyTotal && el('a', { className: 'unlock', href: '/akun#premium', textContent: `🔒 ${u.historyTotal} username lama. Buka semua dengan Premium` }),
       el('a', { href: `https://www.roblox.com/users/${u.id}/profile`, target: '_blank', rel: 'noopener', textContent: 'Buka di Roblox' }),
       shareActions(u)),
     tabs.node,
@@ -283,6 +284,11 @@ function tabbed(u) {
         const r = await api(`/api/list?${new URLSearchParams({ id: u.id, type, cursor })}`)
         const data = await r.json()
         if (!r.ok) throw new Error(data.error)
+        if (data.locked && data.total > data.items.length)
+          box.append(el('a', { className: 'unlock', href: '/akun#premium', textContent: `🔒 ${num(data.total - data.items.length)} teman lainnya. Buka semua dengan Premium` }))
+        else if (type === 'friends' && !data.locked && !box.querySelector('input') && data.items.length)
+          box.prepend(el('input', { type: 'search', className: 'friend-search', placeholder: 'Cari di teman yang sudah dimuat', ariaLabel: 'Cari teman',
+            oninput: (e) => { const q = e.target.value.toLowerCase(); for (const c of grid.children) c.hidden = !c.textContent.toLowerCase().includes(q) } }))
         grid.append(...data.items.map(card))
         cursor = data.next
         more.hidden = !cursor

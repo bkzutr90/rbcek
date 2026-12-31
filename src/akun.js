@@ -240,7 +240,7 @@ function renderDashboard(u, head, stalkBox, help) {
   const panes = {
     profil: el('div', {}, el('p', { className: 'box muted', textContent: u.roblox ? 'Memuat profil…' : 'Pasang username Roblox di menu Pengaturan untuk menampilkan profilmu.' })),
     stalk: el('div', {}, stalkBox),
-    premium: el('div', {}, ...[premiumNotice(u), u.owner ? null : premiumBox(u), u.premium ? apiCard() : null, help].filter(Boolean)),
+    premium: el('div', {}, ...[premiumNotice(u), u.owner ? null : premiumBox(u), u.premium ? apiCard() : card('API developer (Premium)', sample('GET data akun Roblox pakai kunci API-mu', 'Bisa dibatasi dengan whitelist IP')), help].filter(Boolean)),
     atur: el('div', {}, head, u.discord && !u.roblox?.verified ? el('section', { className: 'box' }, el('h3', { textContent: 'ID Discord kamu' }), el('p', { textContent: `${u.discord.id} (tertaut ✓)` })) : null, robloxBox(u), ...(u.roblox?.verified ? [notifyBox(u)] : []), securityBox(u)),
   }
   panes.favorit = el('div', {}, favCard(u), watchCard(u), bulkCard(u), historyCard())
@@ -252,7 +252,7 @@ function renderDashboard(u, head, stalkBox, help) {
     for (const key in panes) panes[key].hidden = key !== k
     buttons.forEach((n) => n.setAttribute('aria-pressed', String(n.dataset.tab === k)))
   }
-  const btn = (k) => { const n = el('button', { type: 'button', textContent: names[k], onclick: () => show(k) }); n.dataset.tab = k; buttons.push(n); return n }
+  const btn = (k) => { const n = el('button', { type: 'button', textContent: names[k] + (k === 'stalk' && !state.user.premium ? ' 🔒' : ''), onclick: () => show(k) }); n.dataset.tab = k; buttons.push(n); return n }
   const link = (text, href) => el('a', { href, textContent: text })
   const side = el('aside', { className: 'side' },
     el('a', { className: 'side-brand', href: '/' }, el('img', { src: '/icon-192.png', alt: '' }), el('span', {}, el('b', { textContent: 'Roblox Checker' }), el('small', { textContent: 'by Ferrsyz' }))),
@@ -342,7 +342,15 @@ async function renderStalks(box) {
     box.replaceChildren(title, el('p', { className: 'muted', textContent: 'Verifikasi kepemilikan akun Roblox di atas dulu. Catatan stalk hanya ditampilkan ke pemilik yang terbukti.' }))
     return
   }
-  if (!u.premium) { box.replaceChildren(title, lockedPreview(), ...[trialBox(u)].filter(Boolean), payBox()); return }
+  if (!u.premium) {
+    const teaser = el('p', { className: 'teaser' })
+    box.replaceChildren(title, teaser, lockedPreview(), ...[trialBox(u)].filter(Boolean), payBox())
+    api('/api/auth?action=stalks').then((r) => r.json()).then((d) => {
+      if (d.week > 0) teaser.textContent = `👀 ${num(d.week)} kali akunmu dicek minggu ini. Buka Premium untuk lihat kapan dan dari mana.`
+      else if (d.count > 0) teaser.textContent = `👀 Akunmu sudah dicek ${num(d.count)} kali.`
+    }).catch(() => {})
+    return
+  }
 
   box.replaceChildren(title, el('p', { className: 'muted', textContent: 'Memuat…' }))
   const draw = async () => {
@@ -541,6 +549,30 @@ function stalkTable(d) {
 }
 
 // Pratinjau terkunci: hanya garis kosong yang diburamkan, bukan data asli
+// Contoh isi fitur terkunci, semua datanya karangan
+function sample(...lines) {
+  return el('details', { className: 'sample' }, el('summary', { textContent: '🔒 Lihat contoh' }),
+    ...lines.map((t) => el('p', { textContent: t })),
+    el('p', { className: 'muted fine' }, 'Ini hanya contoh. ', el('a', { href: '#premium', textContent: 'Buka dengan Premium', onclick: () => document.querySelector('[data-tab="premium"]')?.click() })))
+}
+
+// Perbandingan paket di atas tombol beli
+function compareTable() {
+  const rows = [
+    ['Cek akun', 'Terbatas per bulan', 'Tanpa batas'],
+    ['Username lama', '1, disamarkan', 'Semua'],
+    ['Daftar teman', '6 pertama', 'Semua + cari'],
+    ['Stalk', 'Jumlah saja', 'Waktu, lokasi, perangkat'],
+    ['Notifikasi stalk', '🔒', '✓'],
+    ['Pantau akun', '🔒', '5 akun'],
+    ['Cek banyak', '🔒', '20 sekaligus'],
+    ['API developer', '🔒', '✓'],
+  ]
+  return el('div', { className: 'table-wrap compare' }, el('table', {},
+    el('thead', {}, el('tr', {}, ...['Fitur', 'Gratis', 'Premium'].map((t) => el('th', { textContent: t })))),
+    el('tbody', {}, ...rows.map((r) => el('tr', {}, ...r.map((t) => el('td', { textContent: t })))))))
+}
+
 function lockedPreview() {
   return el('div', { className: 'locked' },
     el('div', { className: 'ghosts', 'aria-hidden': 'true' }, el('i'), el('i'), el('i'), el('i')),
@@ -604,7 +636,7 @@ function planCards(onPick) {
 }
 
 function payBox() {
-  if (!state.payReady) return el('div', { className: 'paybox' }, planCards(),
+  if (!state.payReady) return el('div', { className: 'paybox' }, compareTable(), planCards(),
     el('p', { className: 'muted' }, 'Pembayaran belum diaktifkan di server. ', ownerLink()))
 
   const text = (label, props) => {
@@ -630,6 +662,7 @@ function payBox() {
 
   return el('div', { className: 'paybox' },
     el('p', { className: 'pitch' }, el('b', { textContent: 'Penasaran siapa yang cek akunmu? ' }), 'Buka semuanya dengan Premium. Makin panjang paketnya, makin murah per harinya.'),
+    compareTable(),
     plans,
     email, gift,
     el('div', { className: 'payact' }, pay, check),
@@ -744,7 +777,8 @@ let dcPending = false
 function notifyBox(u) {
   const box = el('section', { className: 'box' }, el('h3', { textContent: 'Notifikasi stalk ke Discord' }))
   if (!u.premium) {
-    box.append(el('p', { className: 'muted fine', textContent: 'Dapat pesan di Discord setiap ada yang mengecek akunmu. Khusus Premium.' }))
+    box.append(el('p', { className: 'muted fine', textContent: 'Dapat pesan di Discord setiap ada yang mengecek akunmu. Khusus Premium.' }),
+      sample('🔔 Seseorang baru saja mengecek akunmu', 'Perangkat: Android · Lokasi perkiraan: Bandung'))
     discordLink(box, u)
     return box
   }
@@ -956,7 +990,8 @@ function checkinButton() {
 }
 
 function bulkCard(u) {
-  if (!u.premium) return card('Cek banyak (Premium)', el('p', { className: 'muted', textContent: 'Cek sampai 20 username sekaligus dengan Premium.' }))
+  if (!u.premium) return card('Cek banyak (Premium)', el('p', { className: 'muted', textContent: 'Cek sampai 20 username sekaligus dengan Premium.' }),
+    sample('contoh_satu: dibuat 2019, 120 teman', 'contoh_dua: dibuat 2021, banned', 'Hasil bisa diunduh sebagai CSV'))
   const input = el('textarea', { rows: 5, placeholder: 'Satu username per baris (maks. 20)', ariaLabel: 'Daftar username' })
   const go = el('button', { type: 'submit', textContent: 'Cek semua' })
   const out = el('div')
@@ -1072,6 +1107,8 @@ function bonusCard(u) {
 }
 
 function watchCard(u) {
+  if (!u.premium) return card('Pantau akun (Premium)', el('p', { className: 'muted', textContent: 'Dapat DM Discord saat akun yang kamu pantau berubah.' }),
+    sample('🔔 contoh_satu mengganti display name', '🔔 contoh_dua sedang online'))
   const list = el('div', {})
   const input = el('input', { placeholder: 'Username Roblox', maxLength: 20 })
   const save = (btn, body) => run(btn, 'Menyimpan…', async () => {

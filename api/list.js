@@ -1,9 +1,11 @@
 import { cloudReady, cloudFriends } from './_cloud.js'
 import { guard } from './_guard.js'
-import { getUser } from './_auth.js'
+import { getUser, isPremium, isOwner } from './_auth.js'
 import { hasOpened } from './_quota.js'
 
 export const config = { maxDuration: 60 }
+
+const FREE_FRIENDS = 6
 
 const R = (sub) => `https://${sub}.roblox.com`
 async function get(url, options) {
@@ -17,31 +19,37 @@ async function images(path, key, ids, size) {
   return Object.fromEntries((d?.data ?? []).map((t) => [t.targetId, t.imageUrl]))
 }
 
-async function people(id, type, cursor) {
+async function people(id, type, cursor, full) {
+  // Gratis: selalu mulai dari awal supaya cursor tidak bisa dipakai mengintip halaman berikutnya
+  const locked = type === 'friends' && !full
+  if (locked) cursor = ''
+  const size = locked ? FREE_FRIENDS : 50
   if (type === 'friends' && cloudReady()) {
     const all = await cloudFriends(id)
     const start = Number(cursor) || 0
-    const page = all.slice(start, start + 50)
+    const page = all.slice(start, start + size)
     const img = await images('users/avatar-headshot', 'userIds', page.map((u) => u.id), '150x150')
     return {
-      next: start + 50 < all.length ? String(start + 50) : null,
+      next: !locked && start + size < all.length ? String(start + size) : null,
+      locked, total: all.length,
       items: page.map((u) => ({ title: u.displayName, sub: '@' + u.name, user: u.name, image: img[u.id] })),
     }
   }
 
-  let ids, next
+  let ids, next, total
   if (type === 'friends') {
     const all = (await get(`${R('friends')}/v1/users/${id}/friends`)).data
     const start = Number(cursor) || 0
-    ids = all.slice(start, start + 50).map((p) => p.id)
-    next = start + 50 < all.length ? String(start + 50) : null
+    ids = all.slice(start, start + size).map((p) => p.id)
+    next = !locked && start + size < all.length ? String(start + size) : null
+    total = all.length
   } else {
     const d = await get(`${R('friends')}/v1/users/${id}/${type}?limit=50&sortOrder=Desc&cursor=${encodeURIComponent(cursor)}`)
     ids = d.data.map((p) => p.id)
     next = d.nextPageCursor
   }
   ids = ids.filter((i) => i > 0)
-  if (!ids.length) return { items: [], next }
+  if (!ids.length) return { items: [], next, locked, total }
   const [users, img] = await Promise.all([
     get(`${R('users')}/v1/users`, {
       method: 'POST',
@@ -50,7 +58,7 @@ async function people(id, type, cursor) {
     }),
     images('users/avatar-headshot', 'userIds', ids, '150x150'),
   ])
-  return { next, items: users.data.map((u) => ({ title: u.displayName, sub: '@' + u.name, user: u.name, image: img[u.id] })) }
+  return { next, locked, total, items: users.data.map((u) => ({ title: u.displayName, sub: '@' + u.name, user: u.name, image: img[u.id] })) }
 }
 
 const date = (s) => new Date(s).toLocaleDateString('id-ID')
@@ -102,7 +110,7 @@ export default async function handler(req, res) {
     if (!me) return res.status(401).json({ error: 'Masuk dulu untuk melihat daftar ini.', needLogin: true })
     if (!(await hasOpened(me, Number(id))))
       return res.status(403).json({ error: 'Sesi cek sudah berakhir. Klik “Cek sekarang” lagi.' })
-    const data = await (social ? people : things)(id, type, cursor)
+    const data = social ? await people(id, type, cursor, isPremium(me) || isOwner(me)) : await things(id, type, cursor)
     res.setHeader('Cache-Control', 'private, max-age=120')
     res.status(200).json(data)
   } catch (e) {

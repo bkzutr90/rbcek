@@ -140,7 +140,12 @@ export default async function handler(req, res) {
     if (action === 'stalks') {
       if (!me.roblox) return fail(res, 400, 'Atur username Roblox dulu di profil.')
       if (me.roblox.verified !== true) return fail(res, 403, 'Verifikasi kepemilikan akun Roblox dulu supaya catatan stalk hanya bisa dilihat pemilik asli.', { needVerify: true })
-      if (!isPremium(me)) return fail(res, 402, 'Fitur ini khusus Premium.', { locked: true, price: PRICE })
+      if (!isPremium(me)) {
+        // Teaser: hanya angka, detail (waktu, lokasi, perangkat) tidak dikirim
+        const { count, items } = await readStalks(me)
+        const week = items.filter((x) => x.t >= Date.now() - 7 * 86400e3).length
+        return fail(res, 402, 'Fitur ini khusus Premium.', { locked: true, price: PRICE, count, week })
+      }
       return res.status(200).json({ ...(await readStalks(me)), premiumUntil: me.premiumUntil || 0, owner: isOwner(me) })
     }
   } catch (e) {
@@ -918,7 +923,8 @@ async function botFriends(req, res) {
         friends.push(...(await r.json()).data.map(pick))
       }
     }
-    res.status(200).json({ total: friends.length, friends })
+    const locked = !isPremium(me) && !isOwner(me)
+    res.status(200).json({ total: friends.length, locked, friends: locked ? friends.slice(0, 6) : friends })
   } catch (e) {
     console.error('bot teman gagal', e.status ?? e.message)
     fail(res, 502, e.friendly || 'Daftar teman tidak bisa dimuat (mungkin disembunyikan).')

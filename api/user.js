@@ -2,7 +2,7 @@ import { alertError } from './_alert.js'
 import { addRecent } from './_recent.js'
 import { guard } from './_guard.js'
 import { trackCheck, trackSeen } from './_stats.js'
-import { getUser } from './_auth.js'
+import { getUser, isPremium, isOwner } from './_auth.js'
 import { logLookup } from './_stalk.js'
 import { db, dbReady } from './_db.js'
 import { reserve, readQuota, isVerified, FREE_LIMIT } from './_quota.js'
@@ -202,6 +202,10 @@ export default async function handler(req, res) {
     if (!autoProfile)
       await logLookup(req, user.name, id).catch((e) => console.error('catat stalk gagal', e.message))
 
+    // Gratis: hanya jumlah username lama + 1 nama disamarkan. Profil sendiri di /akun tetap penuh
+    const lockHistory = !autoProfile && !isPremium(me) && !isOwner(me) && history?.length > 0
+    const mask = (n) => n.slice(0, 2) + '*'.repeat(Math.max(n.length - 3, 1)) + n.slice(-1)
+
     const result = {
       id,
       badges,
@@ -224,7 +228,8 @@ export default async function handler(req, res) {
       official: official?.map((b) => b.name) ?? [],
       primary: primary?.group?.name ?? null,
       avatarType: body?.playerAvatarType ?? null,
-      history,
+      history: lockHistory ? [mask(history[0])] : history,
+      ...(lockHistory && { historyTotal: history.length }),
     }
 
     // Hasil sudah lengkap disusun: baru kuota resmi terpakai
