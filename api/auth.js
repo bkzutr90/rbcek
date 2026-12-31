@@ -24,7 +24,7 @@ import { dailyBackup } from './_backup.js'
 import { remindExpiring } from './_ingatkan.js'
 import { recordLogin, listDevices } from './_perangkat.js'
 import { CATEGORIES, newId, getTicket, saveTicket, publicTicket, tellOwner } from './_tiket.js'
-import { sendWebhook, sendDm, botReady, notifyPremium, wibDate, WEBHOOK_RE, DISCORD_ID_RE } from './_discord.js'
+import { sendWebhook, sendDm, botReady, wibDate, WEBHOOK_RE, DISCORD_ID_RE } from './_discord.js'
 
 // Daftar teman lewat Open Cloud bisa memakan waktu lebih dari 30 detik
 export const config = { maxDuration: 60 }
@@ -624,9 +624,14 @@ async function claimTrial(res, me) {
     throw e
   }
   await logPayment(me.name, { amount: 0, via: 'trial', days: TRIAL_DAYS }).catch(() => {})
-  await notifyPremium('🎁 Trial Premium diklaim', 0x57f287, [
-    ['Username', me.name], ['Roblox', me.roblox.name], ['Berlaku sampai', wibDate(me.premiumUntil)],
-  ])
+  // Channel dan format disamakan dengan '🎟️ Kode redeem dipakai'
+  const hook = process.env.SUPPORT_WEBHOOK_URL || process.env.SIGNUP_WEBHOOK_URL
+  if (hook) await sendWebhook(hook, { embeds: [{ title: '🎁 Trial Premium diklaim', color: 0x22c55e, timestamp: new Date().toISOString(), fields: [
+    { name: 'Username', value: '`' + me.name + '`', inline: true },
+    { name: 'Roblox', value: '`' + me.roblox.name + '`', inline: true },
+    { name: 'Premium', value: `+${TRIAL_DAYS} hari`, inline: true },
+    { name: 'Berlaku sampai', value: wibDate(me.premiumUntil), inline: true },
+  ] }] }).catch((e) => console.error('notifikasi trial gagal', e.status ?? e.message))
   res.status(200).json({ ok: true, user: publicUser(me) })
 }
 
