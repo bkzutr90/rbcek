@@ -13,17 +13,26 @@ function read() {
 const d = read()
 if (!d?.akun) location.replace('/akun')
 else {
-  const field = (label, value) => el('div', {}, el('dt', { textContent: label }), el('dd', {}, value))
+  // Satu baris identitas: lingkaran huruf depan, keterangan, nama, dan status
+  const orang = (kelas, label, nama, info, status) => el('li', { className: kelas },
+    el('span', { className: 'ava', textContent: nama.replace('@', '').slice(0, 1).toUpperCase(), ariaHidden: 'true' }),
+    el('span', { className: 'siapa' },
+      el('small', { textContent: label }),
+      el('strong', { textContent: nama }),
+      info && el('small', { textContent: info })),
+    el('em', { textContent: status }))
+
   document.getElementById('app').append(
-    el('section', { className: 'box kartu' },
-      el('h1', { textContent: '🚫 Percobaan akun alt ditolak' }),
-      el('dl', {},
-        field('Discord yang dipakai', `@${d.dc} (${d.id})`),
-        field('Akun di perangkat ini', el('strong', { textContent: d.akun }))),
-      el('p', { className: 'muted fine', textContent: new Date(d.t).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) })),
-    el('p', {}, 'Satu orang hanya boleh punya satu akun. Masuk lagi ke akun ', el('b', { textContent: d.akun }), ' pakai username dan password, atau pakai Discord yang dulu.'),
-    el('p', { className: 'muted fine', textContent: 'Mau login lewat Discord lama? Ganti dulu akun di aplikasi atau browser Discord.' }),
-    el('div', { className: 'aksi' },
-      el('a', { className: 'ghost help-btn', href: '/akun', textContent: 'Login ke akun lama' }),
-      el('a', { className: 'ghost help-btn', href: '/support', textContent: 'Ini bukan akun saya' })))
+    el('section', { className: 'kartu' },
+      el('div', { className: 'ikon', textContent: '✕', ariaHidden: 'true' }),
+      el('h1', { textContent: 'Akun baru tidak bisa dibuat' }),
+      el('p', { className: 'lead', textContent: 'Perangkat ini sudah punya akun, dan satu orang hanya boleh punya satu.' }),
+      el('ul', {},
+        orang('lama', 'Akun di perangkat ini', d.akun, '', 'Terdaftar'),
+        orang('alt', 'Discord yang dicoba', `@${d.dc}`, `ID ${d.id}`, 'Ditolak')),
+      el('a', { className: 'utama', href: '/akun', textContent: `Masuk ke ${d.akun}` }),
+      el('p', { className: 'tip', textContent: 'Pakai username dan password. Kalau mau lewat Discord lama, ganti dulu akun di aplikasi Discord.' }),
+      el('p', { className: 'bawah' },
+        el('a', { href: '/support', textContent: 'Ini bukan akun saya' }),
+        el('time', { textContent: new Date(d.t).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) }))))
 }
