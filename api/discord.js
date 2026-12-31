@@ -15,13 +15,15 @@ const minAgeDays = () => Number(process.env.DISCORD_MIN_AGE_DAYS || 7)
 const createdAt = (id) => Number(BigInt(id) >> 22n) + 1420070400000
 
 // Alasan pendaftaran ditolak, atau null bila boleh. Login akun yang sudah ada tidak lewat sini.
-async function refusal(req, id) {
+async function refusal(req, me) {
+  const { id } = me
   const used = await db.get('dcreg:' + id)
   if (used && (await db.get('u:' + used))) return `Discord ini sudah pernah dipakai akun ${used}. Login dengan username dan password akun itu.`
   const owner = await deviceOwner(req)
   if (owner && owner !== OWNER_USERNAME) {
     await notifyRefused(req, id, owner)
-    return 'Perangkat ini sudah punya akun. Login ke akun lamamu (username dan password, atau Discord yang dulu dipakai).'
+    // Diarahkan ke halaman /ditolak, bukan sekadar toast
+    return { alt: { akun: owner, dc: String(me.username || '').slice(0, 40), id, t: Date.now() } }
   }
   const days = minAgeDays()
   if (Date.now() - createdAt(id) < days * 86400e3) return `Akun Discord-mu terlalu baru. Minimal berumur ${days} hari untuk mendaftar.`
@@ -99,7 +101,11 @@ export default async function handler(req, res) {
     const raw = linked && (await db.get('u:' + linked))
     let user = raw ? JSON.parse(raw) : null
     if (user?.discord?.id !== me.id) {
-      const why = await refusal(req, me.id)
+      const why = await refusal(req, me)
+      if (why?.alt) {
+        res.appendHeader('Set-Cookie', `altinfo=${encodeURIComponent(JSON.stringify(why.alt))}; Max-Age=600; Path=/; SameSite=Lax${secure()}`)
+        return go(res, '/ditolak')
+      }
       if (why) {
         flash(res, 'blokir', encodeURIComponent(why))
         return go(res, '/akun')
