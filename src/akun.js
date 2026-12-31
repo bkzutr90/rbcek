@@ -260,9 +260,39 @@ function renderDashboard(u, head, stalkBox, help) {
     el('p', { className: 'side-status', textContent: 'Server online' }))
   const hero = el('div', {}, heroCard({ name: u.roblox?.name || u.name, displayName: u.roblox?.name || u.name }))
   const tabs = el('div', { className: 'tabs' }, ...Object.keys(names).map(btn))
-  app.replaceChildren(side, el('div', { className: 'dash-main' }, ...[hero, redeemNotice(show), tabs].filter(Boolean), ...Object.values(panes)))
+  app.replaceChildren(side, el('div', { className: 'dash-main' }, ...[hero, onboarding(u, show), redeemNotice(show), tabs].filter(Boolean), ...Object.values(panes)))
   show(tab)
   if (u.roblox) loadProfile(u, hero, panes)
+}
+
+// Panduan 3 langkah untuk akun baru. Hilang sendiri setelah semuanya selesai.
+function onboarding(u, show) {
+  if (u.owner) return null
+  const open = () => { show('atur'); document.querySelector('.tabs')?.scrollIntoView({ behavior: 'smooth' }) }
+  const button = (textContent, onclick) => el('button', { type: 'button', textContent, onclick })
+
+  const claim = button('Klaim trial 3 hari', () => run(claim, 'Mengaktifkan trial…', async () => {
+    await must(await post('trial'))
+    await load()
+    toast.ok('Trial Premium 3 hari aktif! 🎉')
+  }))
+  const steps = [
+    { title: 'Verifikasi akun Roblox', note: 'Tempel kode di bio untuk membuktikan akun itu milikmu.', done: u.roblox?.verified === true, action: () => button('Verifikasi', open) },
+    // Langkah Discord dilewati kalau bot belum diatur di server
+    (state.discordBot || u.discord) && { title: 'Tautkan Discord', note: 'Supaya bisa menerima DM dari bot.', done: Boolean(u.discord), action: () => u.roblox?.verified && button('Tautkan', open) },
+    // Sudah Premium atau sudah pernah trial = langkah ini selesai
+    { title: 'Klaim trial Premium', note: 'Gratis 3 hari, satu kali per akun.', done: u.premium || u.trial?.used === true, action: () => u.trial?.available && claim },
+  ].filter(Boolean)
+
+  const done = steps.filter((s) => s.done).length
+  if (done === steps.length) return null
+  const current = steps.find((s) => !s.done)
+  return el('section', { className: 'box onboard' },
+    el('h3', { textContent: `Mulai di sini (${done} dari ${steps.length} selesai)` }),
+    el('ol', {}, ...steps.map((s) => el('li', { className: s.done ? 'done' : s === current ? 'current' : '' },
+      el('div', {}, el('b', { textContent: (s.done ? '✓ ' : '') + s.title }), el('span', { className: 'muted fine', textContent: s.note })),
+      // Trial tetap bisa diklaim walau Discord belum ditautkan
+      !s.done && (s === current || s === steps.at(-1)) && s.action()))))
 }
 
 // Alert saat ada kode redeem aktif. Kodenya hanya dibagikan di server Discord.

@@ -486,3 +486,11 @@ button:where(.acct button:not([class]), .acct button[class=""]) { background: li
 .compare { margin: 10px 0; }
 .compare td, .compare th { white-space: normal; }
 .friend-search { width: 100%; margin-bottom: 10px; }
+
+/* ---- Panduan 3 langkah akun baru ---- */
+.onboard ol { margin: 0; padding-left: 20px; }
+.onboard li { padding: 8px 0; }
+.onboard li > div { display: inline-block; vertical-align: middle; margin-right: 12px; }
+.onboard li span { display: block; }
+.onboard li:not(.current) b { font-weight: 500; }
+.onboard li.done b { opacity: .6; }
