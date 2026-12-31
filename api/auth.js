@@ -21,6 +21,7 @@ import { watchSources, snapshot, diff, WATCH_TYPES } from './_watch.js'
 import { allTesti, saveTesti, getTesti } from './_testi.js'
 import { alertError } from './_alert.js'
 import { dailyBackup } from './_backup.js'
+import { remindExpiring } from './_ingatkan.js'
 import { recordLogin, listDevices } from './_perangkat.js'
 import { CATEGORIES, newId, getTicket, saveTicket, publicTicket, tellOwner } from './_tiket.js'
 import { sendWebhook, sendDm, botReady, notifyPremium, wibDate, WEBHOOK_RE, DISCORD_ID_RE } from './_discord.js'
@@ -964,6 +965,7 @@ async function botWatch(req, res) {
   if (!isBot(req)) return fail(res, 403, 'Permintaan ditolak.')
   await dailyBackup().catch((e) => { console.error('backup gagal', e.message); return alertError('backup', e.message) })
   await sweep().catch((e) => console.error('cek pembayaran gagal', e.message))
+  await remindExpiring(process.env.SITE_URL || `https://${req.headers.host}`).catch((e) => console.error('pengingat Premium gagal', e.message))
   const keys = (await db.keys('watch:')).sort()
   const at = (Number(await db.get('watchcursor')) || 0) % (keys.length || 1)
   const batch = keys.slice(at, at + 4)
