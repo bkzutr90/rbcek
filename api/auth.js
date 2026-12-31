@@ -34,7 +34,7 @@ const LIMITS = {
   password: 6, trial: 5, delete: 4, forgot: 5, reset: 8, 'discord-start': 5, 'discord-verify': 10, 'discord-unlink': 10, notify: 10, payments: 20, 'bot-profile': 30, 'bot-cek': 30, 'bot-friends': 30, 'bot-watch': 5, 'bot-redeem': 20, 'bot-checkin': 20, 'bot-pantau': 20, 'bot-history': 30, history: 30, 'history-clear': 5, testimonials: 30, testimonial: 3, 'my-testimonial': 30, bulk: 3, apikey: 10, checkin: 5, announce: 30, sessions: 20, 'sessions-revoke': 5, support: 3, tickets: 30, 'ticket-reply': 6, suspended: 20, fav: 30, cards: 30, watch: 20, redeem: 10, 
 }
 const GET_ACTIONS = new Set(['me', 'stalks', 'payments', 'bot-profile', 'bot-cek', 'bot-watch', 'bot-friends', 'bot-history', 'cards', 'announce', 'sessions', 'history', 'testimonials', 'my-testimonial'])
-const TRIAL_DAYS = 7
+const TRIAL_DAYS = 3
 const ROBLOX_COOLDOWN = 7 * 86400e3
 const MAX_FAILS = 8 // salah password berturut-turut sebelum akun dikunci 15 menit
 const VERIFY_TTL = 900 // kode verifikasi berlaku 15 menit
@@ -122,7 +122,8 @@ export default async function handler(req, res) {
       const user = me ? publicUser(me) : null
       if (me?.roblox?.id) user.avatar = await headshot(me.roblox.id)
       const quota = me ? await readQuota(me, req) : null
-      return res.status(200).json({ user, quota, plans: PLANS, price: PRICE, payReady: takoReady(), discordBot: botReady(), discordLogin: Boolean(process.env.DISCORD_CLIENT_ID && process.env.DISCORD_CLIENT_SECRET) })
+      const redeemActive = me ? await hasActiveVoucher(me).catch(() => false) : false
+      return res.status(200).json({ user, quota, redeemActive, plans: PLANS, price: PRICE, payReady: takoReady(), discordBot: botReady(), discordLogin: Boolean(process.env.DISCORD_CLIENT_ID && process.env.DISCORD_CLIENT_SECRET) })
     }
     if (!me) return fail(res, 401, 'Masuk dulu untuk melanjutkan.')
     if (action === 'roblox') return await startRoblox(req, res, me)
@@ -328,6 +329,24 @@ async function botHistory(req, res) {
   if (!isBot(req)) return fail(res, 403, 'Permintaan ditolak.')
   const me = await botMember(res, req.query.discord)
   if (me) res.status(200).json({ items: await readHistory(me) })
+}
+
+// Untuk alert di /akun: masih ada kode yang belum kedaluwarsa, kuotanya sisa, dan belum dipakai akun ini?
+// Daftar kode disimpan 60 detik supaya Redis tidak di-SCAN setiap /akun dibuka
+let voucherCache = { at: 0, items: [] }
+async function hasActiveVoucher(me) {
+  if (isPermanent(me) || isOwner(me)) return false
+  if (Date.now() - voucherCache.at > 60_000) {
+    const rows = await db.mget(await db.keys('voucher:'))
+    voucherCache = { at: Date.now(), items: rows.filter(Boolean).map((v) => JSON.parse(v)) }
+  }
+  for (const v of voucherCache.items) {
+    if (v.exp < Date.now()) continue
+    const [count, last, claimed] = await db.mget([`vcount:${v.code}`, `vused:${v.code}`, `vclaim:${v.code}:${me.name}`])
+    const used = Number(count) || (last ? 1 : 0)
+    if (!claimed && last !== me.name && used < (v.max || 1)) return true
+  }
+  return false
 }
 
 // Dipakai website dan bot, jadi aturan dan batas percobaannya sama
@@ -575,7 +594,7 @@ async function passwordOk(res, me, pw) {
   return true
 }
 
-// Trial Premium gratis 7 hari, 1x per akun. Syaratnya Roblox terverifikasi dan Premium sedang tidak aktif.
+// Trial Premium gratis 3 hari, 1x per akun. Syaratnya Roblox terverifikasi dan Premium sedang tidak aktif.
 // Penanda 'trial:<username>' dan 'trial:rb:<id Roblox>' sengaja tidak ikut dihapus saat akun dihapus,
 // supaya trial tidak bisa diambil ulang dengan daftar ulang / memakai akun Roblox yang sama.
 async function claimTrial(res, me) {

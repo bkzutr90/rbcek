@@ -260,9 +260,21 @@ function renderDashboard(u, head, stalkBox, help) {
     el('p', { className: 'side-status', textContent: 'Server online' }))
   const hero = el('div', {}, heroCard({ name: u.roblox?.name || u.name, displayName: u.roblox?.name || u.name }))
   const tabs = el('div', { className: 'tabs' }, ...Object.keys(names).map(btn))
-  app.replaceChildren(side, el('div', { className: 'dash-main' }, hero, tabs, ...Object.values(panes)))
+  app.replaceChildren(side, el('div', { className: 'dash-main' }, ...[hero, redeemNotice(show), tabs].filter(Boolean), ...Object.values(panes)))
   show(tab)
   if (u.roblox) loadProfile(u, hero, panes)
+}
+
+// Alert saat ada kode redeem aktif. Kodenya hanya dibagikan di server Discord.
+function redeemNotice(show) {
+  if (!state.redeemActive) return null
+  const box = el('section', { className: 'box notice acct-row' },
+    el('span', { textContent: '🎁 Ada kode redeem Premium yang masih aktif! Join server Discord kami untuk mendapatkan kodenya.' }),
+    el('div', { className: 'acct-row' },
+      el('a', { className: 'ghost help-btn', href: 'https://discord.gg/NE3Pnd8Qed', target: '_blank', rel: 'noopener', textContent: 'Join Discord' }),
+      el('button', { type: 'button', textContent: 'Masukkan kode', onclick: () => show('bonus') })))
+  box.setAttribute('role', 'alert')
+  return box
 }
 
 // Verifikasi kepemilikan: kode unik ditempel di bio Roblox, server membacanya sebelum username disimpan
@@ -537,18 +549,18 @@ function lockedPreview() {
       el('span', { className: 'muted', textContent: `Lihat jumlah stalk, IP (sebagian), lokasi, jam, dan perangkat — ${rupiah(state.price)}/bulan.` })))
 }
 
-// Trial gratis 7 hari, 1x per akun
+// Trial gratis 3 hari, 1x per akun
 function trialBox(u) {
   if (!u.trial?.available) return null
-  const btn = el('button', { type: 'button', className: 'primary', textContent: 'Klaim trial Premium 7 hari' })
+  const btn = el('button', { type: 'button', className: 'primary', textContent: 'Klaim trial Premium 3 hari' })
   btn.addEventListener('click', () => run(btn, 'Mengaktifkan trial…', async () => {
     await must(await post('trial'))
     await load()
-    toast.ok('Trial Premium 7 hari aktif! 🎉')
+    toast.ok('Trial Premium 3 hari aktif! 🎉')
   }))
   return el('div', { className: 'paybox' },
-    el('h3', { textContent: '🎁 Coba Premium gratis 7 hari' }),
-    el('p', { className: 'muted fine', textContent: 'Satu kali per akun, tanpa bayar dan tanpa kartu. Semua fitur Premium terbuka selama 7 hari.' }),
+    el('h3', { textContent: '🎁 Coba Premium gratis 3 hari' }),
+    el('p', { className: 'muted fine', textContent: 'Satu kali per akun, tanpa bayar dan tanpa kartu. Semua fitur Premium terbuka selama 3 hari.' }),
     btn)
 }
 
@@ -1045,9 +1057,8 @@ function bonusCard(u) {
   const use = el('button', { type: 'button', className: 'ghost', textContent: 'Pakai' })
   use.addEventListener('click', () => run(use, 'Memeriksa kode…', async () => {
     const d = await must(await post('redeem', { code: input.value }))
-    state.user = d.user
+    await load() // sekalian memperbarui alert kode redeem
     toast.ok(`Premium bertambah ${d.days} hari.`)
-    renderMember()
   }))
   const link = `${location.origin}/akun?mode=daftar&ref=${u.name}`
   const copy = el('button', { type: 'button', className: 'ghost', textContent: 'Salin tautan' })
