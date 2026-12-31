@@ -31,7 +31,6 @@ else {
         orang('lama', 'Akun di perangkat ini', d.akun, '', 'Terdaftar'),
         orang('alt', 'Discord yang dicoba', `@${d.dc}`, `ID ${d.id}`, 'Ditolak')),
       el('a', { className: 'utama', href: '/akun', textContent: `Masuk ke ${d.akun}` }),
-      el('p', { className: 'tip', textContent: 'Pakai username dan password. Kalau mau lewat Discord lama, ganti dulu akun di aplikasi Discord.' }),
       el('p', { className: 'bawah' },
         el('a', { href: '/support', textContent: 'Ini bukan akun saya' }),
         el('time', { textContent: new Date(d.t).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) }))))
