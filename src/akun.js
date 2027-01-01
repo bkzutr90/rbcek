@@ -73,7 +73,7 @@ const checkRow = (label, checked) => {
 // ---------- Sembunyikan dari stalk (Premium) ----------
 function hideBox(u) {
   const box = el('section', { className: 'box' }, el('h3', { textContent: 'Sembunyikan dari stalk' }),
-    el('p', { className: 'muted fine', textContent: 'Akunmu tidak muncul di daftar “baru di-stalking”. Status online, game, username lama, dan daftar teman disembunyikan dari pengguna lain. Khusus Premium.' }))
+    el('p', { className: 'muted fine', textContent: 'Akunmu tidak muncul di daftar “baru di-stalking”. Bio, status online, game, username lama, dan daftar teman disembunyikan dari pengguna lain. Khusus Premium.' }))
   if (!u.premium) return box
   const row = checkRow('Sembunyikan akunku', u.hide)
   row.input.addEventListener('change', async () => {

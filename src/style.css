@@ -494,3 +494,7 @@ button:where(.acct button:not([class]), .acct button[class=""]) { background: li
 .onboard li span { display: block; }
 .onboard li:not(.current) b { font-weight: 500; }
 .onboard li.done b { opacity: .6; }
+
+/* Tombol Muat lagi / Coba lagi di tab profil: bawaan membuat teks putih di latar putih */
+.tabs button.more { margin-top: 12px; padding: 10px 18px; background: linear-gradient(180deg, #3d86ff, #1442e0); color: #fff; font-weight: 700; }
+.tabs button.more[hidden] { display: none; }

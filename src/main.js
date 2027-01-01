@@ -224,9 +224,9 @@ function render(u) {
         u.official.length && row('Badge Roblox', u.official.join(', ')),
       ),
       el('h3', { textContent: 'Bio' }),
-      el('p', { className: 'bio', textContent: u.description || 'Bio kosong atau tidak tersedia.' }),
+      el('p', { className: 'bio', textContent: u.hidden ? 'Disembunyikan pemilik akun.' : u.description || 'Bio kosong atau tidak tersedia.' }),
       el('h3', { textContent: 'Nama pengguna sebelumnya' }),
-      el('p', { className: 'bio', textContent: u.history == null ? (u.banned ? 'Tidak tersedia (akun dibanned).' : 'Tidak dapat dimuat.') : u.history.join(', ') || 'Tidak ada.' }),
+      el('p', { className: 'bio', textContent: u.hidden ? 'Disembunyikan pemilik akun.' : u.history == null ? (u.banned ? 'Tidak tersedia (akun dibanned).' : 'Tidak dapat dimuat.') : u.history.join(', ') || 'Tidak ada.' }),
       u.historyTotal && el('a', { className: 'unlock', href: '/akun#premium', textContent: `🔒 ${u.historyTotal} username lama. Buka semua dengan Premium` }),
       el('a', { href: `https://www.roblox.com/users/${u.id}/profile`, target: '_blank', rel: 'noopener', textContent: 'Buka di Roblox' }),
       shareActions(u)),
@@ -256,7 +256,7 @@ function tabbed(u) {
 
   function build(type) {
     const grid = el('div', { className: 'grid' }), note = el('p', { className: 'muted' })
-    const more = el('button', { type: 'button', textContent: 'Muat lagi', hidden: true })
+    const more = el('button', { type: 'button', className: 'more', textContent: 'Muat lagi', hidden: true })
     const box = el('div', {}, grid, note, more)
     if (type === 'groups') {
       grid.append(...(u.groups ?? []).map((g) => card({
@@ -265,6 +265,10 @@ function tabbed(u) {
         url: `https://www.roblox.com/communities/${g.id}`,
       })))
       note.textContent = u.groups?.length ? '' : u.groups ? 'Belum bergabung ke grup.' : 'Grup tidak dapat dimuat.'
+      return box
+    }
+    if (u.hidden && ['friends', 'followers', 'followings'].includes(type)) {
+      note.textContent = 'Disembunyikan pemilik akun.'
       return box
     }
     // Roblox hanya memberi daftar ini kepada pengguna yang login

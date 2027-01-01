@@ -47,8 +47,8 @@ export async function snapshot(id, src, viewer) {
     avatar: src.avatar.get(id) ?? null,
     friends: friends?.count ?? null,
   }
-  // null = dilewati oleh diff, jadi status, game, dan teman akun tersembunyi tidak dikabarkan
-  if (await isHidden(id, viewer)) Object.assign(now, { presence: null, game: null, join: null, friends: null })
+  // null = dilewati oleh diff, jadi status, game, bio, dan teman akun tersembunyi tidak dikabarkan
+  if (await isHidden(id, viewer)) Object.assign(now, { presence: null, game: null, join: null, friends: null, bio: null })
   return now
 }
 

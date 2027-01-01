@@ -4,6 +4,7 @@ import { isIP } from 'node:net'
 import { db } from './_db.js'
 import { sendDm, botReady } from './_discord.js'
 import { saveUser, isPremium, readBody, USER_RE } from './_auth.js'
+import { isHidden } from './_hide.js'
 
 const MAX_IP = 5, PER_MIN = 30, PER_DAY = 1000
 const sha = (s) => createHash('sha256').update(s).digest('hex')
@@ -121,7 +122,7 @@ export default async function v1(req, res) {
       get(`https://users.roblox.com/v1/users/${id}`), count('friends'), count('followers'), count('followings'),
       get(`https://thumbnails.roblox.com/v1/users/avatar?userIds=${id}&size=420x420&format=Png`).then((d) => d.data?.[0]?.imageUrl ?? null, () => null),
     ])
-    res.status(200).json({ id, name: info.name, displayName: info.displayName, description: info.description, created: info.created, banned: info.isBanned, verified: info.hasVerifiedBadge, friends, followers, followings, avatar, full: `${SITE}/?u=${encodeURIComponent(info.name)}` })
+    res.status(200).json({ id, name: info.name, displayName: info.displayName, description: (await isHidden(id, me)) ? '' : info.description, created: info.created, banned: info.isBanned, verified: info.hasVerifiedBadge, friends, followers, followings, avatar, full: `${SITE}/?u=${encodeURIComponent(info.name)}` })
   } catch (e) {
     console.error('api v1 gagal', e.message)
     fail(502, 'Gagal mengambil data. Coba lagi.')

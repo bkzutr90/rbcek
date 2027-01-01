@@ -946,7 +946,7 @@ async function botCek(req, res) {
     await trackCheck(info.name).catch((e) => console.error('hitung cek gagal', e.message))
     await logLookup(req, info.name, info.id, 'Bot Discord').catch((e) => console.error('catat stalk gagal', e.message))
     await db.push('hist:' + me.name, JSON.stringify({ name: info.name, t: Date.now() }), 30, 90 * 86400).catch(() => {})
-    res.status(200).json({ id: info.id, name: info.name, displayName: info.displayName, created: info.created, banned: info.isBanned, verified: info.hasVerifiedBadge, bio: (typeof cloud?.about === 'string' && cloud.about) || info.description || '', friends, followers, followings, presence: hidden ? 0 : online, head, quota: await readQuota(me, req) })
+    res.status(200).json({ id: info.id, name: info.name, displayName: info.displayName, created: info.created, banned: info.isBanned, verified: info.hasVerifiedBadge, bio: hidden ? 'Disembunyikan pemilik akun.' : (typeof cloud?.about === 'string' && cloud.about) || info.description || '', friends, followers, followings, presence: hidden ? 0 : online, head, quota: await readQuota(me, req) })
   } catch (e) {
     await slot.refund().catch(() => {})
     console.error('bot cek gagal', e.message)
