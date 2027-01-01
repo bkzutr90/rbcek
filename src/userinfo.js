@@ -56,7 +56,7 @@ function filtered() {
 }
 
 let vouchers = [], tickets = [], announce = null, testimonials = [], adminLog = [], linked = new URLSearchParams(location.search).get('u')
-const ACTIONS = { 'testi-bonus': 'Bonus ulasan', redeem: 'Pakai kode redeem', 'voucher-edit': 'Edit kode redeem', 'voucher-delete': 'Hapus kode redeem', voucher: 'Buat kode redeem', ban: 'Blokir', unban: 'Buka blokir', 'appeal-reject': 'Tolak banding', 'appeal-reply': 'Balas banding', days: 'Tambah Premium', permanent: 'Premium permanen', revoke: 'Cabut Premium', delete: 'Hapus akun', password: 'Reset password', logout: 'Keluarkan perangkat', 'unlink-roblox': 'Lepas Roblox', 'unlink-discord': 'Lepas Discord', 'reset-trial': 'Reset trial' }
+const ACTIONS = { 'info-send': 'Kirim info Discord', 'testi-bonus': 'Bonus ulasan', redeem: 'Pakai kode redeem', 'voucher-edit': 'Edit kode redeem', 'voucher-delete': 'Hapus kode redeem', voucher: 'Buat kode redeem', ban: 'Blokir', unban: 'Buka blokir', 'appeal-reject': 'Tolak banding', 'appeal-reply': 'Balas banding', days: 'Tambah Premium', permanent: 'Premium permanen', revoke: 'Cabut Premium', delete: 'Hapus akun', password: 'Reset password', logout: 'Keluarkan perangkat', 'unlink-roblox': 'Lepas Roblox', 'unlink-discord': 'Lepas Discord', 'reset-trial': 'Reset trial' }
 let tab = 'users', lastCode = ''
 const sheet = (head, rows, empty) => (rows.length
   ? el('div', { className: 'table-wrap' }, el('table', {},

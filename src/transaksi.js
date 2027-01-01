@@ -74,9 +74,11 @@ let shown = false
 function route() {
   const on = location.hash === '#transaksi'
   document.body.classList.toggle('trx', on)
+  document.body.classList.toggle('info', location.hash === '#info') // tab Kirim info (info.js)
+  const current = on || location.hash === '#info' ? location.hash : '#atas'
   tabs.forEach((a) => {
     const href = a.getAttribute('href')
-    if (href === (on ? '#transaksi' : '#atas')) a.setAttribute('aria-current', 'page')
+    if (href === current) a.setAttribute('aria-current', 'page')
     else a.removeAttribute('aria-current')
   })
   const visible = on && document.body.classList.contains('in')

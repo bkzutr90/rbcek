@@ -57,3 +57,12 @@ body.trx #dash, body:not(.trx) #trx, body:not(.in) #trx { display: none; }
 #trx .st.sukses { color: #6ee7a8; }
 #trx .st.gagal { color: #ff8f8f; }
 #trx .st.cek { color: #c9a6ff; }
+
+/* Tab Kirim info */
+body.info #dash, body:not(.info) #kirim, body:not(.in) #kirim { display: none; }
+#kirim textarea { box-sizing: border-box; width: 100%; min-height: 220px; padding: 14px; resize: vertical; font: inherit; color: #eef2ff; background: #101c45; border: 1px solid var(--line); border-radius: 12px; }
+#kirim textarea:focus-visible { outline: none; border-color: #2f8bff; box-shadow: 0 0 0 3px #2f8bff55; }
+#kirim .preview { padding: 14px; white-space: pre-wrap; overflow-wrap: anywhere; background: #101c45; border: 1px solid var(--line); border-radius: 12px; }
+#kirim .mention { padding: 1px 4px; border-radius: 4px; background: #5865f244; color: #c9d1ff; }
+#kirim button { background: linear-gradient(180deg,#3d86ff,#1442e0); color: #fff; font-weight: 700; }
+#kirim button:disabled { opacity: .5; }

@@ -12,6 +12,9 @@ import { alertError } from './_alert.js'
 import { runBackup, backupReady } from './_backup.js'
 import { STATUSES, CATEGORIES, getTicket, saveTicket, allTickets, tellUser } from './_tiket.js'
 
+const INFO_ROLE_ID = '1438412601855049849'
+const INFO_MAX = 1900 // batas Discord 2000, sisanya untuk mention role
+
 const fail = (res, code, error) => res.status(code).json({ error })
 const parse = (v) => { try { return JSON.parse(v) } catch { return null } }
 const list = async (key) => (await db.range(key, 50)).map(parse).filter(Boolean)
@@ -175,6 +178,21 @@ async function act(req, res) {
   if (body.action === 'backup-now') {
     if (!backupReady()) return fail(res, 503, 'Isi BACKUP_WEBHOOK_URL dan BACKUP_KEY dulu.')
     return res.status(200).json({ ok: true, count: await runBackup() })
+  }
+  // Pengumuman ke channel info: webhook yang sama dengan '🎁 Kode redeem Premium', selalu diakhiri mention role
+  if (body.action === 'info-send') {
+    const text = String(body.text || '').trim()
+    if (!text || text.length > INFO_MAX) return fail(res, 400, `Isi info harus 1–${INFO_MAX} karakter.`)
+    if (!process.env.REDEEM_WEBHOOK_URL) return fail(res, 503, 'REDEEM_WEBHOOK_URL belum diisi di environment.')
+    try {
+      // Hanya role ini yang boleh ter-ping; @everyone atau mention lain di isi pesan tidak berefek
+      await sendWebhook(process.env.REDEEM_WEBHOOK_URL, { content: `${text}\n\n<@&${INFO_ROLE_ID}>`, allowed_mentions: { roles: [INFO_ROLE_ID] } })
+    } catch (e) {
+      console.error('webhook info gagal', e.status ?? e.message)
+      return fail(res, 502, e.status ? `Discord menolak pesan (HTTP ${e.status}).` : 'Gagal mengirim ke Discord. Cek channel dulu sebelum kirim ulang.')
+    }
+    await db.push('adminlog', JSON.stringify({ t: Date.now(), action: 'info-send', target: 'Discord', note: text.slice(0, 80) }), 50, 365 * 86400).catch(() => {})
+    return res.status(200).json({ ok: true })
   }
   if (body.action === 'announce-save') {
     const items = (Array.isArray(body.items) ? body.items : []).slice(0, 8)
