@@ -824,8 +824,15 @@ function notifyBox(u) {
   const test = el('button', { type: 'button', className: 'ghost', textContent: 'Kirim tes' })
   const body = (extra = {}) => ({ on: on.input.checked, dm: dm.input.checked, ...(hook.value.trim() && { webhook: hook.value.trim() }), ...extra })
   const send = (btn, msg, extra) => run(btn, msg, async () => { await must(await post('notify', body(extra))); await load(); toast.ok(extra?.test ? 'Pesan tes terkirim ke Discord.' : 'Pengaturan notifikasi tersimpan.') })
+  const status = el('p', { className: 'muted fine', textContent: 'Memuat status notif…' })
+  api('/api/auth?action=notify-status').then(must).then(({ last, linked }) => {
+    status.textContent = !linked ? 'Akun Roblox belum tersambung untuk notif. Klik Simpan.'
+      : last ? `Notif terakhir (${new Date(last.t).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}): ${last.text}`
+        : 'Belum ada notif yang dicoba sejak pembaruan ini.'
+  }).catch((e) => { status.textContent = 'Status notif gagal dimuat: ' + netError(e) })
   save.addEventListener('click', () => send(save, 'Menyimpan…'))
   test.addEventListener('click', () => send(test, 'Mengirim tes…', { test: true }))
+  box.append(status)
   const clearHook = n.webhook && el('button', { type: 'button', className: 'ghost', textContent: 'Hapus webhook', onclick: (e) => run(e.target, 'Menghapus…', async () => { await must(await post('notify', { on: on.input.checked && n.dm, dm: n.dm, webhook: '' })); await load() }) })
 
   box.append(

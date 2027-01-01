@@ -5,6 +5,7 @@ import { db, dbReady } from './_db.js'
 import { createSession, hashPassword, newPayCode, USER_RE, OWNER_USERNAME, blockedText, appealToken, bindDevice, blockIfAlt, deviceOwner } from './_auth.js'
 import { clientInfo } from './_stats.js'
 import { sendWebhook } from './_discord.js'
+import { logActivity } from './_log.js'
 import { recordLogin } from './_perangkat.js'
 import { notifySignup, warnSimilar } from './auth.js'
 
@@ -100,6 +101,7 @@ export default async function handler(req, res) {
     const linked = await db.get('dc:' + me.id)
     const raw = linked && (await db.get('u:' + linked))
     let user = raw ? JSON.parse(raw) : null
+    let event = 'login-discord'
     if (user?.discord?.id !== me.id) {
       const why = await refusal(req, me)
       if (why?.alt) {
@@ -116,6 +118,7 @@ export default async function handler(req, res) {
         return go(res, '/akun')
       }
       user = await registerDiscord(req, me)
+      event = 'register'
       // Pengaman bila perangkat terikat ke akun lain di antara pemeriksaan dan pendaftaran
       if (!(await blockIfAlt(req, res, user))) await warnSimilar(req, user.name)
     }
@@ -127,6 +130,7 @@ export default async function handler(req, res) {
     const session = await createSession(res, user.name, user.sv || 0)
     await bindDevice(req, res, user.name)
     await recordLogin(req, user, session)
+    await logActivity(event, user.name)
     go(res, '/akun')
   } catch (e) {
     console.error('login discord gagal', e.message)

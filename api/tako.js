@@ -2,6 +2,7 @@ import { guard } from './_guard.js'
 import { db, dbReady } from './_db.js'
 import { PLANS } from './_paket.js'
 import { readBody, getUser, USER_RE } from './_auth.js'
+import { logActivity } from './_log.js'
 import { METHODS, takoReady, createOrder, settle, settleAll, sweep } from './_tako.js'
 
 // POST /api/tako?action=create  -> buat pembayaran, balas { paymentUrl }
@@ -45,7 +46,9 @@ async function create(req, res, me) {
     if (!u || u.banned) return fail('Username penerima hadiah tidak ditemukan.', 404)
   }
   if ((await db.incr('tkn:' + me.name, 3600)) > 10) return fail('Terlalu banyak pesanan. Coba lagi dalam 1 jam.', 429)
-  res.status(200).json({ paymentUrl: await createOrder({ buyer: me.name, target, plan: body.plan, method: body.method, email }) })
+  const paymentUrl = await createOrder({ buyer: me.name, target, plan: body.plan, method: body.method, email })
+  await logActivity('pay-create', me.name, { plan: body.plan, gift: target !== me.name ? target : '' })
+  res.status(200).json({ paymentUrl })
 }
 
 // Format callback tidak didokumentasikan Tako, jadi hanya dipakai sebagai "sinyal": ambil ID-nya,

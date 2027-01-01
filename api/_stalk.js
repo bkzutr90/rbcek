@@ -67,13 +67,15 @@ export async function notifyStalk(robloxId, v) {
   if (!owner) return skip('tidak ada akun website yang terhubung (rb: kosong)')
   const raw = await db.get('u:' + owner)
   if (!raw) return skip('data akun tidak ditemukan')
+  // Hasil terakhir disimpan supaya bisa dilihat pemilik akun di Pengaturan
+  const report = (text) => db.set('nfs:' + owner, JSON.stringify({ t: Date.now(), text }), { ex: LOG_TTL }).catch(() => {})
   const u = JSON.parse(raw)
   const n = u.notify
-  if (u.banned) return skip('akun diblokir')
-  if (!n?.on) return skip('"Aktifkan notifikasi" mati')
-  if (!isPremium(u)) return skip('Premium tidak aktif')
-  if (u.roblox?.verified !== true || Number(u.roblox.id) !== Number(robloxId)) return skip('Roblox belum terverifikasi atau tautannya beda')
-  if ((await db.incr(`nfc:${u.name}:${Math.floor(Date.now() / 60000)}`, 90)) > MAX_NOTIFY_PER_MIN) return skip('batas per menit')
+  if (u.banned) return report('Dilewati: ' + 'akun diblokir')
+  if (!n?.on) return report('Dilewati: ' + '"Aktifkan notifikasi" mati')
+  if (!isPremium(u)) return report('Dilewati: ' + 'Premium tidak aktif')
+  if (u.roblox?.verified !== true || Number(u.roblox.id) !== Number(robloxId)) return report('Dilewati: ' + 'Roblox belum terverifikasi atau tautannya beda')
+  if ((await db.incr(`nfc:${u.name}:${Math.floor(Date.now() / 60000)}`, 90)) > MAX_NOTIFY_PER_MIN) return report('Dilewati: ' + 'batas per menit')
   const place = [v.city, v.region, countryName(v.country)].filter(Boolean).join(', ') || 'Tidak diketahui'
   const embed = {
     title: '👀 Akunmu baru dicek',
@@ -91,9 +93,16 @@ export async function notifyStalk(robloxId, v) {
   const jobs = []
   if (n.webhook) jobs.push(sendWebhook(n.webhook, { embeds: [embed] }))
   if (n.dm && u.discord?.id) jobs.push(sendDm(u.discord.id, { embeds: [embed] }))
-  if (!jobs.length) return skip('tidak ada webhook atau DM yang aktif')
-  for (const r of await Promise.allSettled(jobs))
-    if (r.status === 'rejected') console.error('notif stalk gagal dikirim', r.reason?.status ?? r.reason?.message)
+  if (!jobs.length) return report('Dilewati: ' + 'tidak ada webhook atau DM yang aktif')
+  const names = [n.webhook && 'webhook', n.dm && u.discord?.id && 'DM'].filter(Boolean)
+  const results = await Promise.allSettled(jobs)
+  const text = results.map((r, i) => {
+    if (r.status === 'fulfilled') return names[i] + ': terkirim'
+    const why = r.reason?.status ?? r.reason?.message
+    console.error('notif stalk gagal dikirim', names[i], why)
+    return `${names[i]}: gagal (${why})`
+  }).join(', ')
+  await report(text)
 }
 
 // Total dan daftar pencarian untuk akun Roblox milik pengguna, hanya sejak username itu disimpan

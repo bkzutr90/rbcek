@@ -16,6 +16,7 @@ import { addRecent } from './_recent.js'
 import { findRobloxUser, fetchBio, bioHasCode } from './_roblox.js'
 import { fetchPresence, fetchCloudUser } from './user.js'
 import { isHidden } from './_hide.js'
+import { isLogged, logActivity } from './_log.js'
 import { removeRecent } from './_recent.js'
 import { cloudReady, cloudFriends } from './_cloud.js'
 import { PLANS } from './_paket.js'
@@ -35,9 +36,9 @@ export const config = { maxDuration: 60 }
 // aksi -> batas permintaan per menit per IP
 const LIMITS = {
   login: 10, logout: 30, me: 60, roblox: 10, 'roblox-verify': 12, stalks: 30, grant: 10,
-  password: 6, trial: 5, delete: 4, forgot: 5, 'reset-link': 8, 'discord-start': 5, 'discord-verify': 10, 'discord-unlink': 10, notify: 10, payments: 20, 'bot-profile': 30, 'bot-cek': 30, 'bot-friends': 30, 'bot-watch': 5, 'bot-redeem': 20, 'bot-checkin': 20, 'bot-pantau': 20, 'bot-history': 30, history: 30, 'history-clear': 5, testimonials: 30, testimonial: 3, 'my-testimonial': 30, bulk: 3, apikey: 10, checkin: 5, announce: 30, sessions: 20, 'sessions-revoke': 5, 'email-send': 3, 'email-verify': 8, support: 3, tickets: 30, 'ticket-reply': 6, suspended: 20, fav: 30, cards: 30, watch: 20, redeem: 10, hide: 10,
+  password: 6, trial: 5, delete: 4, forgot: 5, 'reset-link': 8, 'discord-start': 5, 'discord-verify': 10, 'discord-unlink': 10, notify: 10, payments: 20, 'bot-profile': 30, 'bot-cek': 30, 'bot-friends': 30, 'bot-watch': 5, 'bot-redeem': 20, 'bot-checkin': 20, 'bot-pantau': 20, 'bot-history': 30, history: 30, 'history-clear': 5, testimonials: 30, testimonial: 3, 'my-testimonial': 30, bulk: 3, apikey: 10, checkin: 5, announce: 30, sessions: 20, 'sessions-revoke': 5, 'email-send': 3, 'email-verify': 8, support: 3, tickets: 30, 'ticket-reply': 6, suspended: 20, fav: 30, cards: 30, watch: 20, redeem: 10, hide: 10, 'notify-status': 20,
 }
-const GET_ACTIONS = new Set(['me', 'stalks', 'payments', 'bot-profile', 'bot-cek', 'bot-watch', 'bot-friends', 'bot-history', 'cards', 'announce', 'sessions', 'history', 'testimonials', 'my-testimonial'])
+const GET_ACTIONS = new Set(['me', 'stalks', 'payments', 'bot-profile', 'bot-cek', 'bot-watch', 'bot-friends', 'bot-history', 'cards', 'announce', 'sessions', 'history', 'testimonials', 'my-testimonial', 'notify-status'])
 const TRIAL_DAYS = 3
 const ROBLOX_COOLDOWN = 7 * 86400e3
 const MAX_FAILS = 8 // salah password berturut-turut sebelum akun dikunci 15 menit
@@ -55,6 +56,29 @@ function ownerKeyOk(sent) {
 }
 
 export default async function handler(req, res) {
+  const action = String(req.query.action || '')
+  if (!isLogged(action) || req.method !== 'POST' || !process.env.BACKUP_WEBHOOK_URL) return route(req, res)
+
+  // Jawaban ditahan sampai log terkirim, karena function di Vercel bisa berhenti begitu jawaban keluar
+  const send = res.json.bind(res)
+  let reply
+  res.json = (d) => { reply = { d }; return res }
+  let body = {}, before = null
+  try {
+    body = await readBody(req)
+    if (!req.body) req.body = body // server dev: isi permintaan hanya bisa dibaca sekali
+    before = await getUser(req)
+  } catch (e) { console.error('persiapan log gagal', e.message) }
+  await route(req, res)
+  if (!reply) return
+  if (res.statusCode < 400) {
+    const name = before?.name || reply.d?.user?.name || String(body.username || '').trim().toLowerCase()
+    await logActivity(action, name, body, reply.d || {}, before)
+  }
+  return send(reply.d)
+}
+
+async function route(req, res) {
   const action = String(req.query.action || '')
   if (!(action in LIMITS)) return fail(res, 404, 'Aksi tidak dikenal.')
   if (req.method !== (GET_ACTIONS.has(action) ? 'GET' : 'POST')) return fail(res, 405, 'Metode tidak diizinkan.')
@@ -110,6 +134,7 @@ export default async function handler(req, res) {
     }
     if (action === 'watch') return await watch(req, res, me)
     if (action === 'hide') return await setHide(req, res, me)
+    if (action === 'notify-status') return res.status(200).json({ last: JSON.parse((await db.get('nfs:' + me.name)) || 'null'), linked: Boolean(me.roblox) && (await db.get('rb:' + me.roblox.id)) === me.name })
     if (action === 'email-send') return await emailSend(req, res, me)
     if (action === 'email-verify') return await emailVerify(req, res, me)
     if (action === 'redeem') return await redeem(req, res, me)
