@@ -19,6 +19,15 @@ export async function watchSources(ids) {
   }
 }
 
+// Link join ke server yang sama. Kalau Roblox tidak memberi gameId (join disembunyikan), pakai link halaman game.
+function joinLink(p) {
+  const place = Number(p.placeId ?? p.rootPlaceId) || null
+  const root = Number(p.rootPlaceId ?? p.placeId) || null
+  const job = typeof p.gameId === 'string' && /^[\w-]{8,64}$/.test(p.gameId) ? p.gameId : null
+  if (place && job) return `🚀 join server yang sama: <https://www.roblox.com/games/start?placeId=${place}&gameInstanceId=${job}>`
+  return root ? `🔗 server tidak bisa diakses, buka gamenya: <https://www.roblox.com/games/${root}>` : ''
+}
+
 export async function snapshot(id, src) {
   const [info, friends, cloud] = await Promise.all([
     get(`https://users.roblox.com/v1/users/${id}`),
@@ -32,6 +41,7 @@ export async function snapshot(id, src) {
     id: info.id, name: info.name, displayName: info.displayName, banned: info.isBanned,
     presence,
     game: presence === 2 ? p.lastLocation || '' : presence === null ? null : '',
+    join: presence === 2 ? joinLink(p) : presence === null ? null : '',
     bio: cloud ? String(cloud.about || '') : process.env.ROBLOX_API_KEY ? null : info.description || '',
     avatar: src.avatar.get(id) ?? null,
     friends: friends?.count ?? null,
@@ -55,6 +65,8 @@ export function diff(old, now, types = WATCH_TYPES) {
   if (changed('banned')) notes.push(now.banned ? '⛔ kena banned' : '✅ sudah tidak banned')
   if (changed('presence')) notes.push(`status: ${STATUS[now.presence] ?? 'tidak diketahui'}${now.game && types.includes('game') ? ` (**${now.game}**)` : ''}`)
   else if (changed('game') && now.game) notes.push(`🎮 sekarang bermain **${now.game}**`)
+  // Link hanya ikut saat mulai main atau pindah game, bukan notifikasi tersendiri
+  if ((changed('presence') || changed('game')) && now.presence === 2 && now.join) notes.push(now.join)
   if (changed('friends')) notes.push(`👥 jumlah teman: ${old.friends} → ${now.friends}`)
   if (changed('avatar')) notes.push('🧍 ganti avatar')
   if (changed('bio')) notes.push(`📝 bio berubah menjadi:\n${quote(now.bio)}`)
