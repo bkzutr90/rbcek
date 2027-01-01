@@ -664,7 +664,7 @@ const loadUser = async (name) => { const raw = USER_RE.test(name) ? await db.get
 // Maksimal 5 email kode per jam untuk satu alamat
 async function mailCode(to, code, purpose) {
   if ((await db.incr('emto:' + to, 3600)) > 5) throw Object.assign(new Error('limit'), { limit: true })
-  await sendMail(to, `${code} adalah kode ${purpose}`, `Kode ${purpose} Roblox Checker: ${code}\n\nBerlaku 10 menit. Jangan berikan ke siapa pun. Abaikan email ini jika bukan kamu yang meminta.`)
+  await sendMail(to, `${code} adalah kode ${purpose}`, { title: 'Verifikasi email', intro: `Masukkan kode ini di website untuk ${purpose}.`, code, note: 'Berlaku 10 menit. Jangan berikan ke siapa pun. Abaikan email ini jika bukan kamu yang meminta.' })
 }
 
 const sameCode = (input, code) => { const a = Buffer.from(String(input || '').trim()), b = Buffer.from(code); return a.length === b.length && timingSafeEqual(a, b) }
@@ -700,7 +700,7 @@ async function emailVerify(req, res, me) {
   if (me.email && me.email !== email) {
     await db.del('em:' + me.email)
     // Alamat lama dikabari, supaya pemilik akun tahu kalau emailnya diganti orang lain
-    await sendMail(me.email, 'Email akun Roblox Checker diganti', `Email akun ${me.name} baru saja diganti. Kalau bukan kamu, segera hubungi owner lewat halaman Bantuan.`).catch((e) => console.error('kabar ganti email gagal', e.message))
+    await sendMail(me.email, 'Email akun Roblox Checker diganti', { title: 'Email akunmu diganti', intro: `Email akun ${me.name} baru saja diganti.`, note: 'Kalau bukan kamu, segera hubungi owner lewat halaman Bantuan.' }).catch((e) => console.error('kabar ganti email gagal', e.message))
   }
   me.email = email
   await saveUser(me)
@@ -714,7 +714,7 @@ const sha = (v) => createHash('sha256').update(v).digest('hex')
 
 async function mailReset(to, url) {
   if ((await db.incr('emto:' + to, 3600)) > 5) throw new Error('batas email per jam')
-  await sendMail(to, 'Reset password Roblox Checker', `Klik link ini untuk membuat password baru:\n${url}\n\nBerlaku 15 menit dan hanya bisa dipakai sekali. Abaikan email ini jika bukan kamu yang meminta.`)
+  await sendMail(to, 'Reset password Roblox Checker', { title: 'Reset password', intro: 'Klik tombol di bawah untuk membuat password baru.', button: { label: 'Buat password baru', url }, note: 'Berlaku 15 menit dan hanya bisa dipakai sekali. Abaikan email ini jika bukan kamu yang meminta.' })
 }
 
 // Link dari email: "<username>.<token>"

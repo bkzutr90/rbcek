@@ -37,7 +37,7 @@ export async function tellOwner(req, t, text, title) {
 
 // DM Discord ke pemilik tiket yang login saat mengirim dan sudah menautkan Discord
 export async function tellUser(req, t) {
-  if (t.email && mailReady()) await sendMail(t.email, `Tiket ${t.id} sudah dibalas`, `Tiket ${t.id} dibalas admin (status: ${t.status}).\n\nBuka https://${req.headers.host}/support dan masukkan ID tiket untuk membaca balasannya.`).catch((e) => console.error('email tiket gagal', e.message))
+  if (t.email && mailReady()) await sendMail(t.email, `Tiket ${t.id} sudah dibalas`, { title: 'Tiketmu sudah dibalas', intro: `Admin membalas tiket ${t.id} (status: ${t.status}).`, button: { label: 'Baca balasan', url: `https://${req.headers.host}/support` }, note: 'Kalau tiketnya belum muncul, masukkan ID tiket di halaman Bantuan.' }).catch((e) => console.error('email tiket gagal', e.message))
   const u = t.account && parse(await db.get('u:' + t.account))
   if (!u?.discord?.id || !botReady()) return
   await sendDm(u.discord.id, { content: `🔔 Tiket **${t.id}** dibalas admin (status: ${t.status}).\nhttps://${req.headers.host}/support` }).catch((e) => console.error('DM tiket gagal', e.message))
