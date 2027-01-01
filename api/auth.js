@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { timingSafeEqual } from 'node:crypto'
 import { guard, isBot } from './_guard.js'
 import { db, dbReady } from './_db.js'
+import { mailReady, sendMail, EMAIL_RE } from './_mail.js'
 import { manageKey } from './_apikey.js'
 import {
   PRICE, USER_RE, hashPassword, checkPassword, readBody, createSession, destroySession,
@@ -32,7 +33,7 @@ export const config = { maxDuration: 60 }
 // aksi -> batas permintaan per menit per IP
 const LIMITS = {
   login: 10, logout: 30, me: 60, roblox: 10, 'roblox-verify': 12, stalks: 30, grant: 10,
-  password: 6, trial: 5, delete: 4, forgot: 5, reset: 8, 'discord-start': 5, 'discord-verify': 10, 'discord-unlink': 10, notify: 10, payments: 20, 'bot-profile': 30, 'bot-cek': 30, 'bot-friends': 30, 'bot-watch': 5, 'bot-redeem': 20, 'bot-checkin': 20, 'bot-pantau': 20, 'bot-history': 30, history: 30, 'history-clear': 5, testimonials: 30, testimonial: 3, 'my-testimonial': 30, bulk: 3, apikey: 10, checkin: 5, announce: 30, sessions: 20, 'sessions-revoke': 5, support: 3, tickets: 30, 'ticket-reply': 6, suspended: 20, fav: 30, cards: 30, watch: 20, redeem: 10, 
+  password: 6, trial: 5, delete: 4, forgot: 5, reset: 8, 'discord-start': 5, 'discord-verify': 10, 'discord-unlink': 10, notify: 10, payments: 20, 'bot-profile': 30, 'bot-cek': 30, 'bot-friends': 30, 'bot-watch': 5, 'bot-redeem': 20, 'bot-checkin': 20, 'bot-pantau': 20, 'bot-history': 30, history: 30, 'history-clear': 5, testimonials: 30, testimonial: 3, 'my-testimonial': 30, bulk: 3, apikey: 10, checkin: 5, announce: 30, sessions: 20, 'sessions-revoke': 5, 'email-send': 3, 'email-verify': 8, support: 3, tickets: 30, 'ticket-reply': 6, suspended: 20, fav: 30, cards: 30, watch: 20, redeem: 10, 
 }
 const GET_ACTIONS = new Set(['me', 'stalks', 'payments', 'bot-profile', 'bot-cek', 'bot-watch', 'bot-friends', 'bot-history', 'cards', 'announce', 'sessions', 'history', 'testimonials', 'my-testimonial'])
 const TRIAL_DAYS = 3
@@ -106,6 +107,8 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true })
     }
     if (action === 'watch') return await watch(req, res, me)
+    if (action === 'email-send') return await emailSend(req, res, me)
+    if (action === 'email-verify') return await emailVerify(req, res, me)
     if (action === 'redeem') return await redeem(req, res, me)
     if (action === 'announce') return res.status(200).json({ items: JSON.parse((await db.get('announce')) || 'null') })
     if (action === 'testimonials') return await testimonials(res)
@@ -124,7 +127,7 @@ export default async function handler(req, res) {
       if (me?.roblox?.id) user.avatar = await headshot(me.roblox.id)
       const quota = me ? await readQuota(me, req) : null
       const redeemActive = me ? await hasActiveVoucher(me).catch(() => false) : false
-      return res.status(200).json({ user, quota, redeemActive, plans: PLANS, price: PRICE, payReady: takoReady(), discordBot: botReady(), discordLogin: Boolean(process.env.DISCORD_CLIENT_ID && process.env.DISCORD_CLIENT_SECRET) })
+      return res.status(200).json({ user, quota, redeemActive, plans: PLANS, price: PRICE, payReady: takoReady(), discordBot: botReady(), mailReady: mailReady(), discordLogin: Boolean(process.env.DISCORD_CLIENT_ID && process.env.DISCORD_CLIENT_SECRET) })
     }
     if (!me) return fail(res, 401, 'Masuk dulu untuk melanjutkan.')
     if (action === 'roblox') return await startRoblox(req, res, me)
@@ -398,7 +401,7 @@ async function support(req, res) {
   const username = String(body.username || '').trim(), email = String(body.email || '').trim()
   const category = String(body.category || ''), message = String(body.message || '').trim()
   if (!/^[A-Za-z0-9_]{3,20}$/.test(username)) return fail(res, 400, 'Username tidak valid (3–20 huruf, angka, atau _).')
-  if (email && (email.length > 100 || !/^[^\s@`]+@[^\s@`]+\.[^\s@`]+$/.test(email))) return fail(res, 400, 'Email tidak valid.')
+  if (email.length > 100 || !EMAIL_RE.test(email)) return fail(res, 400, 'Email wajib diisi dengan benar, supaya kamu dikabari saat tiket dibalas.')
   if (!Object.hasOwn(CATEGORIES, category)) return fail(res, 400, 'Pilih kategori bantuan.')
   if (message.length < 10 || message.length > 1000) return fail(res, 400, 'Pesan harus 10–1000 karakter.')
   const ipKey = 'support:' + createHash('sha256').update(clientInfo(req).ip).digest('hex').slice(0, 16)
@@ -658,10 +661,57 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const loadUser = async (name) => { const raw = USER_RE.test(name) ? await db.get('u:' + name) : null; return raw ? JSON.parse(raw) : null }
 
 // Jawaban sengaja sama untuk akun yang ada maupun tidak, agar username tidak bisa ditebak-tebak
+// Maksimal 5 email kode per jam untuk satu alamat
+async function mailCode(to, code, purpose) {
+  if ((await db.incr('emto:' + to, 3600)) > 5) throw Object.assign(new Error('limit'), { limit: true })
+  await sendMail(to, `${code} adalah kode ${purpose}`, `Kode ${purpose} Roblox Checker: ${code}\n\nBerlaku 10 menit. Jangan berikan ke siapa pun. Abaikan email ini jika bukan kamu yang meminta.`)
+}
+
+const sameCode = (input, code) => { const a = Buffer.from(String(input || '').trim()), b = Buffer.from(code); return a.length === b.length && timingSafeEqual(a, b) }
+
+async function emailSend(req, res, me) {
+  if (!me) return fail(res, 401, 'Masuk dulu.')
+  if (!mailReady()) return fail(res, 503, 'Email belum diaktifkan di server.')
+  const body = await readBody(req)
+  const email = String(body.email || '').trim().toLowerCase()
+  if (email.length > 100 || !EMAIL_RE.test(email)) return fail(res, 400, 'Email tidak valid.')
+  // Password diminta supaya sesi yang dicuri tidak bisa memasang email lalu mereset password
+  if (!me.noPass && !(await passwordOk(res, me, body.password))) return
+  const owner = await db.get('em:' + email)
+  if (owner && owner !== me.name) return fail(res, 409, 'Email ini sudah dipakai akun lain.')
+  const code = newDigits()
+  await db.set('eml:' + me.name, JSON.stringify({ email, code }), { ex: 600 })
+  await db.del('emla:' + me.name)
+  try { await mailCode(email, code, 'verifikasi email') } catch (e) {
+    console.error('email verifikasi gagal', e.message)
+    return e.limit ? fail(res, 429, 'Terlalu banyak kode ke email ini. Coba lagi 1 jam lagi.') : fail(res, 502, 'Email gagal dikirim. Coba lagi.')
+  }
+  res.status(200).json({ ok: true })
+}
+
+async function emailVerify(req, res, me) {
+  if (!me) return fail(res, 401, 'Masuk dulu.')
+  const body = await readBody(req)
+  const raw = await db.get('eml:' + me.name)
+  if (!raw) return fail(res, 400, 'Kode sudah kedaluwarsa. Minta kode baru.')
+  if ((await db.incr('emla:' + me.name, 600)) > 5) { await db.del('eml:' + me.name); return fail(res, 429, 'Terlalu banyak tebakan. Minta kode baru.') }
+  const { email, code } = JSON.parse(raw)
+  if (!sameCode(body.code, code)) return fail(res, 400, 'Kode salah.')
+  const owner = await db.get('em:' + email)
+  if (owner && owner !== me.name) return fail(res, 409, 'Email ini sudah dipakai akun lain.')
+  if (me.email && me.email !== email) await db.del('em:' + me.email)
+  me.email = email
+  await saveUser(me)
+  await db.set('em:' + email, me.name)
+  await db.del('eml:' + me.name)
+  await db.del('rst:' + me.name)
+  res.status(200).json({ email })
+}
+
 async function forgot(req, res) {
   const body = await readBody(req)
   const name = String(body.username || '').trim().toLowerCase()
-  const method = body.method === 'discord' ? 'discord' : 'roblox'
+  const method = ['discord', 'email'].includes(body.method) ? body.method : 'roblox'
   const u = await loadUser(name)
   if (u && (await db.incr('rstn:' + name, 3600)) > 10) return fail(res, 429, 'Terlalu banyak permintaan reset untuk akun ini. Coba lagi dalam 1 jam.')
 
@@ -672,6 +722,17 @@ async function forgot(req, res) {
       await db.set('rst:' + name, JSON.stringify({ method, code }), { ex: VERIFY_TTL })
     else await sleep(300)
     return res.status(200).json({ ok: true, code, ttl: VERIFY_TTL })
+  }
+  if (method === 'email') {
+    if (!mailReady()) return fail(res, 503, 'Reset lewat email belum diaktifkan di server.')
+    // Jawaban selalu sama, supaya tidak bisa dipakai menebak akun mana yang ada
+    if (u?.email) {
+      const code = newDigits()
+      await db.set('rst:' + name, JSON.stringify({ method, code }), { ex: DM_CODE_TTL })
+      await db.del('rsta:' + name)
+      await mailCode(u.email, code, 'reset password').catch((e) => console.error('email reset gagal', e.message))
+    } else await sleep(1000)
+    return res.status(200).json({ ok: true, ttl: DM_CODE_TTL })
   }
   if (!botReady()) return fail(res, 503, 'Reset lewat Discord belum diaktifkan di server.')
   if (u?.discord?.id) {

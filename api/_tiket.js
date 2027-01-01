@@ -1,6 +1,7 @@
 // Tiket support. Disimpan 180 hari. ID tiket acak (10 karakter) sekaligus menjadi kunci untuk membukanya.
 import { randomBytes } from 'node:crypto'
 import { db } from './_db.js'
+import { mailReady, sendMail } from './_mail.js'
 import { sendWebhook, sendDm, botReady } from './_discord.js'
 
 export const CATEGORIES = { cek: 'Masalah pengecekan akun', hilang: 'Akun tidak ditemukan', web: 'Error website', login: 'Masalah login', bug: 'Laporan bug', saran: 'Saran fitur', lain: 'Lainnya' }
@@ -36,6 +37,7 @@ export async function tellOwner(req, t, text, title) {
 
 // DM Discord ke pemilik tiket yang login saat mengirim dan sudah menautkan Discord
 export async function tellUser(req, t) {
+  if (t.email && mailReady()) await sendMail(t.email, `Tiket ${t.id} sudah dibalas`, `Tiket ${t.id} dibalas admin (status: ${t.status}).\n\nBuka https://${req.headers.host}/support dan masukkan ID tiket untuk membaca balasannya.`).catch((e) => console.error('email tiket gagal', e.message))
   const u = t.account && parse(await db.get('u:' + t.account))
   if (!u?.discord?.id || !botReady()) return
   await sendDm(u.discord.id, { content: `🔔 Tiket **${t.id}** dibalas admin (status: ${t.status}).\nhttps://${req.headers.host}/support` }).catch((e) => console.error('DM tiket gagal', e.message))

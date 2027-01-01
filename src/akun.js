@@ -170,23 +170,26 @@ function shell(title, sub, ...content) {
 }
 
 // ---------- Lupa password: akun tidak punya email, jadi lewat bio Roblox atau DM Discord ----------
-function renderForgot(method = 'roblox') {
+function renderForgot(method = state.mailReady ? 'email' : 'roblox') {
   const tab = (label, m) => el('button', { type: 'button', textContent: label, onclick: () => renderForgot(m) })
-  const tabs = el('nav', {}, tab('Lewat bio Roblox', 'roblox'), ...(state.discordBot ? [tab('Lewat Discord', 'discord')] : []))
-  tabs.children[method === 'roblox' ? 0 : 1]?.setAttribute('aria-pressed', 'true')
+  const tabs = el('nav', {}, ...(state.mailReady ? [tab('Lewat email', 'email')] : []), tab('Lewat bio Roblox', 'roblox'), ...(state.discordBot ? [tab('Lewat Discord', 'discord')] : []))
+  const order = [...(state.mailReady ? ['email'] : []), 'roblox', 'discord']
+  tabs.children[order.indexOf(method)]?.setAttribute('aria-pressed', 'true')
   const back = el('button', { type: 'button', className: 'linkbtn', textContent: '← Kembali ke Masuk', onclick: () => renderGuest('login') })
   const user = el('input', { name: 'username', placeholder: 'Username akun ini', autocomplete: 'username', maxLength: 20, required: true, spellcheck: false, autocapitalize: 'none' })
   const rb = el('input', { placeholder: 'Username Roblox yang tertaut', maxLength: 20, required: true, spellcheck: false, autocapitalize: 'none' })
-  const btn = el('button', { textContent: method === 'roblox' ? 'Minta kode' : 'Kirim kode ke DM' })
+  const btn = el('button', { textContent: { roblox: 'Minta kode', discord: 'Kirim kode ke DM', email: 'Kirim kode ke email' }[method] })
   const form = el('form', {}, user, ...(method === 'roblox' ? [rb] : []), btn)
   const note = el('p', { className: 'muted fine', textContent: method === 'roblox'
     ? 'Hanya untuk akun yang username Robloxnya sudah diverifikasi. Kamu akan menempel kode di bio Roblox untuk membuktikan akun ini milikmu.'
+    : method === 'email' ? 'Kode 6 digit dikirim ke email yang sudah diverifikasi di akun ini.'
     : 'Hanya untuk akun yang sudah menautkan Discord. Kode 6 digit dikirim lewat DM dari bot.' })
   form.addEventListener('submit', (e) => {
     e.preventDefault()
     run(btn, 'Memproses…', async () => {
       const d = await must(await post('forgot', { username: user.value, method, roblox: rb.value }))
       renderForgotStep(method, user.value.trim().toLowerCase(), d.code)
+      if (method === 'email') toast.ok('Jika akun ini punya email terverifikasi, kode sudah dikirim.', 6000)
       if (method === 'discord') toast.ok('Jika akun ini punya Discord tertaut, kode sudah dikirim ke DM.', 6000)
     })
   })
@@ -196,9 +199,9 @@ function renderForgot(method = 'roblox') {
 
 function renderForgotStep(method, name, code) {
   const pass = el('input', { type: 'password', placeholder: 'Password baru (min. 6 karakter)', autocomplete: 'new-password', maxLength: 72, required: true })
-  const dcCode = el('input', { placeholder: 'Kode 6 digit dari DM', inputMode: 'numeric', maxLength: 6, required: true, autocomplete: 'one-time-code' })
+  const dcCode = el('input', { placeholder: 'Kode 6 digit', inputMode: 'numeric', maxLength: 6, required: true, autocomplete: 'one-time-code' })
   const btn = el('button', { textContent: 'Atur password baru' })
-  const form = el('form', {}, ...(method === 'discord' ? [dcCode] : []), pass, btn)
+  const form = el('form', {}, ...(method !== 'roblox' ? [dcCode] : []), pass, btn)
   form.addEventListener('submit', (e) => {
     e.preventDefault()
     run(btn, 'Memeriksa…', async () => {
@@ -210,7 +213,7 @@ function renderForgotStep(method, name, code) {
   const intro = method === 'roblox'
     ? [el('p', { className: 'muted', textContent: 'Tempel kode ini di Bio akun Roblox-mu, simpan, lalu isi password baru:' }), codeBox(code),
        el('p', { className: 'muted fine' }, extLink('https://www.roblox.com/my/account#!/info', 'Buka pengaturan Roblox'), '. Kode berlaku 15 menit dan boleh dihapus dari bio setelah berhasil.')]
-    : [el('p', { className: 'muted', textContent: 'Masukkan kode dari DM Discord dan password barumu. Kode berlaku 10 menit.' })]
+    : [el('p', { className: 'muted', textContent: `Masukkan kode dari ${method === 'email' ? 'email (cek juga Spam)' : 'DM Discord'} dan password barumu. Kode berlaku 10 menit.` })]
   shell('Lupa', 'Atur ulang password', ...intro, form, el('p', { className: 'muted fine' }, el('button', { type: 'button', className: 'linkbtn', textContent: '← Mulai ulang', onclick: () => renderForgot(method) })))
 }
 
@@ -241,10 +244,12 @@ function renderDashboard(u, head, stalkBox, help) {
     profil: el('div', {}, el('p', { className: 'box muted', textContent: u.roblox ? 'Memuat profil…' : 'Pasang username Roblox di menu Pengaturan untuk menampilkan profilmu.' })),
     stalk: el('div', {}, stalkBox),
     premium: el('div', {}, ...[premiumNotice(u), u.owner ? null : premiumBox(u), u.premium ? apiCard() : card('API developer (Premium)', sample('GET data akun Roblox pakai kunci API-mu', 'Bisa dibatasi dengan whitelist IP')), help].filter(Boolean)),
-    atur: el('div', {}, head, u.discord && !u.roblox?.verified ? el('section', { className: 'box' }, el('h3', { textContent: 'ID Discord kamu' }), el('p', { textContent: `${u.discord.id} (tertaut ✓)` })) : null, robloxBox(u), ...(u.roblox?.verified ? [notifyBox(u)] : []), securityBox(u)),
+    atur: el('div', {}, head, emailBox(u), u.discord && !u.roblox?.verified ? el('section', { className: 'box' }, el('h3', { textContent: 'ID Discord kamu' }), el('p', { textContent: `${u.discord.id} (tertaut ✓)` })) : null, robloxBox(u), ...(u.roblox?.verified ? [notifyBox(u)] : []), securityBox(u)),
   }
   panes.favorit = el('div', {}, favCard(u), watchCard(u), bulkCard(u), historyCard())
   panes.bonus = el('div', {}, bonusCard(u), testiCard())
+  // Email wajib: selama belum ada, dashboard dibuka di Pengaturan
+  if (state.mailReady && !u.email) tab = 'atur'
   const names = { profil: 'Profil', stalk: 'Stalk', favorit: 'Favorit', premium: 'Premium', bonus: 'Kode Redeem', atur: 'Pengaturan' }
   const buttons = []
   const show = (k) => {
@@ -1142,6 +1147,29 @@ function bonusCard(u) {
         el('a', { href: 'https://discord.gg/NE3Pnd8Qed', target: '_blank', rel: 'noopener', textContent: 'Join Discord ›' })),
       el('div', { className: 'acct-row' }, input, use)),
     card('Ajak teman', el('p', { className: 'muted', textContent: 'Kamu dapat 3 hari Premium saat teman yang daftar lewat tautan ini pertama kali membayar.' }), el('p', { textContent: link }), copy))
+}
+
+function emailBox(u) {
+  if (!state.mailReady) return null
+  const email = el('input', { type: 'email', placeholder: 'Email kamu', value: u.email || '', maxLength: 100, autocomplete: 'email' })
+  const pass = u.noPass ? null : el('input', { type: 'password', placeholder: 'Password akun', autocomplete: 'current-password', maxLength: 72 })
+  const code = el('input', { placeholder: 'Kode 6 digit', inputMode: 'numeric', maxLength: 6, autocomplete: 'one-time-code' })
+  const send = el('button', { type: 'button', className: 'ghost', textContent: 'Kirim kode' })
+  const verify = el('button', { type: 'button', className: 'ghost', textContent: 'Verifikasi' })
+  const step = el('div', { className: 'acct-row', hidden: true }, code, verify)
+  send.addEventListener('click', () => run(send, 'Mengirim…', async () => {
+    await must(await post('email-send', { email: email.value, password: pass?.value }))
+    step.hidden = false
+    toast.ok('Kode dikirim. Cek juga folder Spam.')
+  }))
+  verify.addEventListener('click', () => run(verify, 'Memeriksa…', async () => {
+    u.email = (await must(await post('email-verify', { code: code.value }))).email
+    await load()
+    toast.ok('Email terverifikasi ✓')
+  }))
+  return card(u.email ? 'Email (terverifikasi ✓)' : 'Email (wajib)',
+    el('p', { className: 'muted', textContent: u.email ? 'Dipakai untuk reset password. Bisa diganti dengan verifikasi ulang.' : 'Pasang email supaya password bisa dipulihkan kalau lupa.' }),
+    el('div', { className: 'acct-row' }, email, pass, send), step)
 }
 
 function watchCard(u) {

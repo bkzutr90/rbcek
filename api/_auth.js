@@ -135,6 +135,7 @@ export const publicUser = (u) => ({
   discord: u.discord ? { id: u.discord.id, at: u.discord.at } : null,
   notify: { on: Boolean(u.notify?.on), webhook: Boolean(u.notify?.webhook), dm: Boolean(u.notify?.dm) },
   favs: u.favs || [],
+  email: u.email || '',
   watch: u.watch || [],
   watchMode: u.watchMode === 'daily' ? 'daily' : 'instant',
   premium: isPremium(u),
@@ -164,6 +165,8 @@ export const logPayment = (name, entry) => db.push('pays:' + name, JSON.stringif
 
 // Hapus akun beserta datanya. Penanda trial sengaja dipertahankan supaya tidak bisa klaim ulang.
 export async function removeUser(u) {
+  if (u.email) await db.del('em:' + u.email)
+  await db.del('eml:' + u.name)
   // Riwayat pantauan ikut dihapus, supaya tidak terbawa bila username dipakai lagi
   for (const p of ['wlog:', 'wfriends:']) for (const k of await db.keys(p + u.name + ':')) await db.del(k)
   await Promise.all(['wdg:', 'wdsent:', 'watch:'].map((p) => db.del(p + u.name)))
