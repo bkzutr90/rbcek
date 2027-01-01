@@ -675,8 +675,6 @@ async function emailSend(req, res, me) {
   const body = await readBody(req)
   const email = String(body.email || '').trim().toLowerCase()
   if (email.length > 100 || !EMAIL_RE.test(email)) return fail(res, 400, 'Email tidak valid.')
-  // Password diminta supaya sesi yang dicuri tidak bisa memasang email lalu mereset password
-  if (!me.noPass && !(await passwordOk(res, me, body.password))) return
   const owner = await db.get('em:' + email)
   if (owner && owner !== me.name) return fail(res, 409, 'Email ini sudah dipakai akun lain.')
   const code = newDigits()
@@ -699,7 +697,11 @@ async function emailVerify(req, res, me) {
   if (!sameCode(body.code, code)) return fail(res, 400, 'Kode salah.')
   const owner = await db.get('em:' + email)
   if (owner && owner !== me.name) return fail(res, 409, 'Email ini sudah dipakai akun lain.')
-  if (me.email && me.email !== email) await db.del('em:' + me.email)
+  if (me.email && me.email !== email) {
+    await db.del('em:' + me.email)
+    // Alamat lama dikabari, supaya pemilik akun tahu kalau emailnya diganti orang lain
+    await sendMail(me.email, 'Email akun Roblox Checker diganti', `Email akun ${me.name} baru saja diganti. Kalau bukan kamu, segera hubungi owner lewat halaman Bantuan.`).catch((e) => console.error('kabar ganti email gagal', e.message))
+  }
   me.email = email
   await saveUser(me)
   await db.set('em:' + email, me.name)

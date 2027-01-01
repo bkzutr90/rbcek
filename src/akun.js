@@ -1152,13 +1152,12 @@ function bonusCard(u) {
 function emailBox(u) {
   if (!state.mailReady) return null
   const email = el('input', { type: 'email', placeholder: 'Email kamu', value: u.email || '', maxLength: 100, autocomplete: 'email' })
-  const pass = u.noPass ? null : el('input', { type: 'password', placeholder: 'Password akun', autocomplete: 'current-password', maxLength: 72 })
   const code = el('input', { placeholder: 'Kode 6 digit', inputMode: 'numeric', maxLength: 6, autocomplete: 'one-time-code' })
   const send = el('button', { type: 'button', className: 'ghost', textContent: 'Kirim kode' })
   const verify = el('button', { type: 'button', className: 'ghost', textContent: 'Verifikasi' })
   const step = el('div', { className: 'acct-row', hidden: true }, code, verify)
   send.addEventListener('click', () => run(send, 'Mengirim…', async () => {
-    await must(await post('email-send', { email: email.value, password: pass?.value }))
+    await must(await post('email-send', { email: email.value }))
     step.hidden = false
     toast.ok('Kode dikirim. Cek juga folder Spam.')
   }))
@@ -1169,7 +1168,7 @@ function emailBox(u) {
   }))
   return card(u.email ? 'Email (terverifikasi ✓)' : 'Email (wajib)',
     el('p', { className: 'muted', textContent: u.email ? 'Dipakai untuk reset password. Bisa diganti dengan verifikasi ulang.' : 'Pasang email supaya password bisa dipulihkan kalau lupa.' }),
-    el('div', { className: 'acct-row' }, email, pass, send), step)
+    el('div', { className: 'acct-row' }, email, send), step)
 }
 
 function watchCard(u) {
