@@ -1,6 +1,7 @@
 // Apa saja yang dipantau (/pantau di bot dan kartu "Pantau akun" di website).
 // Nilai null = gagal dibaca: dilewati, supaya gangguan Roblox tidak dikira perubahan.
 import { fetchPresence, fetchCloudUser } from './user.js'
+import { db } from './_db.js'
 
 const get = (url) => fetch(url, { signal: AbortSignal.timeout(6000) }).then((r) => (r.ok ? r.json() : Promise.reject(new Error('Roblox HTTP ' + r.status))))
 const safe = (p) => p.catch((e) => { console.error('pantau: data gagal', e.status ?? e.message); return null })
@@ -58,4 +59,45 @@ export function diff(old, now, types = WATCH_TYPES) {
   if (changed('avatar')) notes.push('🧍 ganti avatar')
   if (changed('bio')) notes.push(`📝 bio berubah menjadi:\n${quote(now.bio)}`)
   return { notes, next }
+}
+
+// ---------- siapa yang ditambah / hilang dari daftar teman ----------
+const MAX_NAMES = 10
+
+// ID -1 (akun tersembunyi) dibuang
+const friendIds = async (id) => ((await get(`https://friends.roblox.com/v1/users/${id}/friends`)).data || []).map((f) => f.id).filter((x) => x > 0)
+
+async function friendLines(label, ids) {
+  if (!ids.length) return []
+  const shown = ids.slice(0, MAX_NAMES)
+  const r = await safe(fetch('https://users.roblox.com/v1/users', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ userIds: shown, excludeBannedUsers: false }), signal: AbortSignal.timeout(6000),
+  }).then((res) => (res.ok ? res.json() : Promise.reject(new Error('Roblox HTTP ' + res.status)))))
+  const users = new Map((r?.data || []).map((u) => [u.id, u]))
+  const lines = shown.map((id) => {
+    const u = users.get(id)
+    const who = u ? `**@${u.name}** (${u.displayName.replace(/([\\*_~`|>@])/g, '\\$1')})` : 'nama gagal dimuat'
+    return `${label}: ${who} <https://www.roblox.com/users/${id}/profile>`
+  })
+  if (ids.length > shown.length) lines.push(`${label}: dan ${ids.length - shown.length} lainnya`)
+  return lines
+}
+
+// Daftar teman disimpan terpisah per pemantau. Hanya diambil saat jumlahnya berubah atau belum ada simpanan.
+export async function friendChanges(owner, old, count, types = WATCH_TYPES) {
+  if (!types.includes('friends') || count === null) return []
+  const key = `wfriends:${owner}:${old.id}`
+  const saved = await db.get(key).then((v) => (v ? JSON.parse(v) : null)).catch(() => null)
+  if (saved && saved.count === count && old.friends === count) return []
+  const ids = await safe(friendIds(old.id))
+  if (!ids) return []
+  await db.set(key, JSON.stringify({ count, ids }), { ex: 90 * 86400 })
+  // Simpanan yang tidak cocok dengan data lama dianggap basi, jadi tidak dibandingkan
+  if (!saved || saved.count !== old.friends) return []
+  const before = new Set(saved.ids), after = new Set(ids)
+  return [
+    ...(await friendLines('➕ teman baru', ids.filter((x) => !before.has(x)))),
+    ...(await friendLines('➖ tidak berteman lagi', saved.ids.filter((x) => !after.has(x)))),
+  ]
 }

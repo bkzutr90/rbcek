@@ -17,7 +17,7 @@ import { fetchPresence, fetchCloudUser } from './user.js'
 import { cloudReady, cloudFriends } from './_cloud.js'
 import { PLANS } from './_paket.js'
 import { takoReady, sweep } from './_tako.js'
-import { watchSources, snapshot, diff, WATCH_TYPES } from './_watch.js'
+import { watchSources, snapshot, diff, friendChanges, WATCH_TYPES } from './_watch.js'
 import { allTesti, saveTesti, getTesti } from './_testi.js'
 import { alertError } from './_alert.js'
 import { dailyBackup } from './_backup.js'
@@ -985,7 +985,10 @@ async function botWatch(req, res) {
   await Promise.allSettled(users.map(async (me) => {
     const changes = new Map()
     await Promise.allSettled(me.watch.map(async (w) => {
-      const { notes, next } = diff(w, await snapshot(w.id, src), me.watchTypes)
+      const now = await snapshot(w.id, src)
+      const { notes, next } = diff(w, now, me.watchTypes)
+      // Rincian nama ditaruh di akhir, jadi baris jumlah tetap terkirim walau nama gagal dimuat
+      notes.push(...await friendChanges(me.name, w, now.friends, me.watchTypes).catch((e) => { console.error('pantau teman gagal', e.message); return [] }))
       if (notes.length) {
         await sendDm(me.discord.id, { content: `🔔 Akun yang kamu pantau, \`${next.name}\`:\n• ${notes.join('\n• ')}\n<https://www.roblox.com/users/${w.id}/profile>`.slice(0, 2000) })
         sent++
