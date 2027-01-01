@@ -946,7 +946,7 @@ async function botCek(req, res) {
     await trackCheck(info.name).catch((e) => console.error('hitung cek gagal', e.message))
     await logLookup(req, info.name, info.id, 'Bot Discord').catch((e) => console.error('catat stalk gagal', e.message))
     await db.push('hist:' + me.name, JSON.stringify({ name: info.name, t: Date.now() }), 30, 90 * 86400).catch(() => {})
-    res.status(200).json({ id: info.id, name: info.name, displayName: info.displayName, created: info.created, banned: info.isBanned, verified: info.hasVerifiedBadge, bio: hidden ? 'Disembunyikan pemilik akun.' : (typeof cloud?.about === 'string' && cloud.about) || info.description || '', friends, followers, followings, presence: hidden ? 0 : online, head, quota: await readQuota(me, req) })
+    res.status(200).json({ id: info.id, name: info.name, displayName: info.displayName, created: info.created, banned: info.isBanned, verified: info.hasVerifiedBadge, bio: hidden ? 'Pemilik akun terdaftar di website ini dan memilih menyembunyikan aktivitas.' : (typeof cloud?.about === 'string' && cloud.about) || info.description || '', friends, followers, followings, presence: hidden ? 0 : online, head, quota: await readQuota(me, req) })
   } catch (e) {
     await slot.refund().catch(() => {})
     console.error('bot cek gagal', e.message)
@@ -962,7 +962,7 @@ async function botFriends(req, res) {
   const me = name ? await loadUser(name) : null
   if (!me || me.banned || me.discord?.id !== discord) return fail(res, 403, 'Akun website belum tertaut atau diblokir.')
   if (!Number.isSafeInteger(id) || id < 1 || !(await hasOpened(me, id))) return fail(res, 403, 'Cek dulu akunnya dengan /cek.')
-  if (await isHidden(id, me)) return fail(res, 403, 'Pemilik akun menyembunyikan daftar ini.')
+  if (await isHidden(id, me)) return fail(res, 403, 'Pemilik akun terdaftar di website ini dan memilih menyembunyikan aktivitas.')
   try {
     // Sumber data sama dengan website (api/list.js): Open Cloud dulu, cadangan endpoint publik.
     // Semua teman dikirim sekaligus; pembagian halaman dilakukan bot.

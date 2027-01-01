@@ -224,9 +224,9 @@ function render(u) {
         u.official.length && row('Badge Roblox', u.official.join(', ')),
       ),
       el('h3', { textContent: 'Bio' }),
-      el('p', { className: 'bio', textContent: u.hidden ? 'Disembunyikan pemilik akun.' : u.description || 'Bio kosong atau tidak tersedia.' }),
+      el('p', { className: 'bio', textContent: u.hidden ? 'Pemilik akun terdaftar di website ini dan memilih menyembunyikan aktivitas.' : u.description || 'Bio kosong atau tidak tersedia.' }),
       el('h3', { textContent: 'Nama pengguna sebelumnya' }),
-      el('p', { className: 'bio', textContent: u.hidden ? 'Disembunyikan pemilik akun.' : u.history == null ? (u.banned ? 'Tidak tersedia (akun dibanned).' : 'Tidak dapat dimuat.') : u.history.join(', ') || 'Tidak ada.' }),
+      el('p', { className: 'bio', textContent: u.hidden ? 'Pemilik akun terdaftar di website ini dan memilih menyembunyikan aktivitas.' : u.history == null ? (u.banned ? 'Tidak tersedia (akun dibanned).' : 'Tidak dapat dimuat.') : u.history.join(', ') || 'Tidak ada.' }),
       u.historyTotal && el('a', { className: 'unlock', href: '/akun#premium', textContent: `🔒 ${u.historyTotal} username lama. Buka semua dengan Premium` }),
       el('a', { href: `https://www.roblox.com/users/${u.id}/profile`, target: '_blank', rel: 'noopener', textContent: 'Buka di Roblox' }),
       shareActions(u)),
@@ -268,7 +268,7 @@ function tabbed(u) {
       return box
     }
     if (u.hidden && ['friends', 'followers', 'followings'].includes(type)) {
-      note.textContent = 'Disembunyikan pemilik akun.'
+      note.textContent = 'Pemilik akun terdaftar di website ini dan memilih menyembunyikan aktivitas.'
       return box
     }
     // Roblox hanya memberi daftar ini kepada pengguna yang login
