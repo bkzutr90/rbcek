@@ -1114,7 +1114,7 @@ function favCard(u) {
   add.addEventListener('click', () => save(add, input.value, true))
   draw()
   loadPeople(u.favs || [], draw)
-  return card('Akun favorit', el('div', { className: 'acct-row' }, input, add), el('label', { className: 'muted' }, 'Cara dikabari ', mode), list)
+  return card('Akun favorit', el('div', { className: 'acct-row' }, input, add), list)
 }
 
 // Satu baris riwayat; tanda format Discord dibuang, isinya dipasang sebagai teks biasa
@@ -1182,5 +1182,5 @@ function watchCard(u) {
   add.addEventListener('click', () => save(add, { name: input.value }))
   draw()
   loadPeople((u.watch || []).map((w) => w.name), draw)
-  return card('Pantau akun (Premium)', el('p', { className: 'muted', textContent: 'Maksimal 5 akun. Kamu dikirimi DM Discord saat username, display name, avatar, bio, jumlah teman, status online, game, atau status banned berubah.' }), el('div', { className: 'acct-row' }, input, add), list)
+  return card('Pantau akun (Premium)', el('p', { className: 'muted', textContent: 'Maksimal 5 akun. Kamu dikirimi DM Discord saat username, display name, avatar, bio, jumlah teman, status online, game, atau status banned berubah.' }), el('div', { className: 'acct-row' }, input, add), el('label', { className: 'muted' }, 'Cara dikabari ', mode), list)
 }
