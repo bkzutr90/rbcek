@@ -101,3 +101,44 @@ export async function friendChanges(owner, old, count, types = WATCH_TYPES) {
     ...(await friendLines('➖ tidak berteman lagi', saved.ids.filter((x) => !after.has(x)))),
   ]
 }
+
+// ---------- riwayat perubahan dan ringkasan harian ----------
+const KEEP = 100
+const AGE = 90 * 86400
+const parse = (rows) => rows.map((r) => (typeof r === 'string' ? JSON.parse(r) : r))
+
+export const readLog = async (owner, id) => parse(await db.range(`wlog:${owner}:${id}`, KEEP))
+
+// Mode langsung: DM dikirim dulu, jadi kalau gagal diulang di putaran berikutnya tanpa riwayat dobel
+export async function record(me, id, name, notes, send) {
+  const t = Date.now()
+  const daily = me.watchMode === 'daily'
+  if (!daily) await send(`🔔 Akun yang kamu pantau, \`${name}\`:\n• ${notes.join('\n• ')}\n<https://www.roblox.com/users/${id}/profile>`.slice(0, 2000))
+  await db.push(`wlog:${me.name}:${id}`, JSON.stringify({ t, notes }), KEEP, AGE)
+  if (daily) await db.push('wdg:' + me.name, JSON.stringify({ t, name, notes }), KEEP, AGE)
+}
+
+// Ringkasan dikirim sekali sehari mulai pukul 19.00 WIB (12.00 UTC).
+// Kalau mode sudah diganti ke langsung, sisa antrean langsung dikirim.
+export async function flushDigest(me, send) {
+  const rows = parse(await db.range('wdg:' + me.name, KEEP))
+  if (!rows.length) return false
+  if (me.watchMode === 'daily') {
+    const DAY = 86400e3, AT = 12 * 3600e3
+    const boundary = Math.floor((Date.now() - AT) / DAY) * DAY + AT
+    if (Number(await db.get('wdsent:' + me.name)) >= boundary) return false
+  }
+  const head = `🗞️ Ringkasan pantauan (${rows.length} perubahan)`
+  const tail = '\n\n…selengkapnya ada di riwayat website.'
+  let text = head
+  for (const r of rows.reverse()) {
+    const time = new Date(r.t).toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit' })
+    const part = `\n\n**${r.name}** · ${time} WIB\n• ${r.notes.join('\n• ')}`
+    if (text.length + part.length + tail.length > 2000) { text += tail; break }
+    text += part
+  }
+  await send(text)
+  await db.del('wdg:' + me.name)
+  await db.set('wdsent:' + me.name, String(Date.now()), { ex: 2 * 86400 })
+  return true
+}

@@ -17,7 +17,7 @@ import { fetchPresence, fetchCloudUser } from './user.js'
 import { cloudReady, cloudFriends } from './_cloud.js'
 import { PLANS } from './_paket.js'
 import { takoReady, sweep } from './_tako.js'
-import { watchSources, snapshot, diff, friendChanges, WATCH_TYPES } from './_watch.js'
+import { watchSources, snapshot, diff, friendChanges, record, flushDigest, readLog, WATCH_TYPES } from './_watch.js'
 import { allTesti, saveTesti, getTesti } from './_testi.js'
 import { alertError } from './_alert.js'
 import { dailyBackup } from './_backup.js'
@@ -940,7 +940,19 @@ async function botFriends(req, res) {
 async function watch(req, res, me) {
   if (req.method !== 'POST') return fail(res, 405, 'Metode tidak diizinkan.')
   if (!me) return fail(res, 401, 'Masuk dulu.')
-  return editWatch(res, me, await readBody(req))
+  const body = await readBody(req)
+  if (body.history !== undefined) {
+    const id = Number(body.history)
+    if (!isPremium(me) || !(me.watch || []).some((w) => w.id === id)) return fail(res, 403, 'Riwayat tidak tersedia.')
+    return res.status(200).json({ items: await readLog(me.name, id) })
+  }
+  if (body.mode !== undefined) {
+    if (!isPremium(me)) return fail(res, 403, 'Pantau akun khusus Premium.')
+    me.watchMode = body.mode === 'daily' ? 'daily' : 'instant'
+    await saveUser(me)
+    return res.status(200).json({ watch: me.watch || [], mode: me.watchMode })
+  }
+  return editWatch(res, me, body)
 }
 
 // Dipakai website dan /pantau di bot
@@ -984,17 +996,19 @@ async function botWatch(req, res) {
   const src = await watchSources([...new Set(users.flatMap((u) => u.watch.map((w) => w.id)))])
   await Promise.allSettled(users.map(async (me) => {
     const changes = new Map()
+    const send = (content) => sendDm(me.discord.id, { content })
     await Promise.allSettled(me.watch.map(async (w) => {
       const now = await snapshot(w.id, src)
       const { notes, next } = diff(w, now, me.watchTypes)
       // Rincian nama ditaruh di akhir, jadi baris jumlah tetap terkirim walau nama gagal dimuat
       notes.push(...await friendChanges(me.name, w, now.friends, me.watchTypes).catch((e) => { console.error('pantau teman gagal', e.message); return [] }))
       if (notes.length) {
-        await sendDm(me.discord.id, { content: `🔔 Akun yang kamu pantau, \`${next.name}\`:\n• ${notes.join('\n• ')}\n<https://www.roblox.com/users/${w.id}/profile>`.slice(0, 2000) })
-        sent++
+        await record(me, w.id, next.name, notes, send)
+        if (me.watchMode !== 'daily') sent++
       }
       if (JSON.stringify(next) !== JSON.stringify(w)) changes.set(w.id, next)
     }))
+    if (await flushDigest(me, send).catch((e) => { console.error('ringkasan gagal', e.message); return false })) sent++
     if (!changes.size) return
     const fresh = await loadUser(me.name) // muat ulang supaya perubahan lain tidak tertimpa
     fresh.watch = (fresh.watch || []).map((w) => changes.get(w.id) || w)

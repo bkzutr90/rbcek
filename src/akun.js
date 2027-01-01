@@ -1114,7 +1114,15 @@ function favCard(u) {
   add.addEventListener('click', () => save(add, input.value, true))
   draw()
   loadPeople(u.favs || [], draw)
-  return card('Akun favorit', el('div', { className: 'acct-row' }, input, add), list)
+  return card('Akun favorit', el('div', { className: 'acct-row' }, input, add), el('label', { className: 'muted' }, 'Cara dikabari ', mode), list)
+}
+
+// Satu baris riwayat; tanda format Discord dibuang, isinya dipasang sebagai teks biasa
+function logEntry({ t, notes }) {
+  const clean = (s) => s.replace(/```\n?|\*\*|<|>/g, '').replace(/\\(.)/g, '$1')
+  return el('div', {},
+    el('p', { className: 'muted', textContent: new Date(t).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) }),
+    ...notes.map((n) => el('p', { textContent: clean(n), style: 'white-space:pre-wrap;overflow-wrap:anywhere' })))
 }
 
 function bonusCard(u) {
@@ -1150,8 +1158,26 @@ function watchCard(u) {
   const draw = () => list.replaceChildren(...(u.watch || []).map((w) => {
     const del = el('button', { type: 'button', className: 'ghost', textContent: 'Berhenti' })
     del.addEventListener('click', () => save(del, { remove: w.id }))
-    return personRow(w.name, del, w.banned ? ' · banned' : '')
+    const box = el('div', { hidden: true })
+    const log = el('button', { type: 'button', className: 'ghost', textContent: 'Riwayat' })
+    log.addEventListener('click', () => {
+      if (!box.hidden) { box.hidden = true; return }
+      run(log, 'Memuat…', async () => {
+        const { items } = await must(await post('watch', { history: w.id }))
+        box.replaceChildren(...(items.length ? items.map(logEntry) : [el('p', { className: 'muted', textContent: 'Belum ada perubahan tercatat.' })]))
+        box.hidden = false
+      })
+    })
+    return el('div', {}, personRow(w.name, el('div', { className: 'acct-row' }, log, del), w.banned ? ' · banned' : ''), box)
   }))
+  const mode = el('select', {}, el('option', { value: 'instant', textContent: 'DM langsung' }), el('option', { value: 'daily', textContent: 'Ringkasan harian (sekitar 19.00 WIB)' }))
+  mode.value = u.watchMode || 'instant'
+  mode.addEventListener('change', async () => {
+    mode.disabled = true
+    try { u.watchMode = (await must(await post('watch', { mode: mode.value }))).mode }
+    catch (e) { mode.value = u.watchMode || 'instant'; toast.error(netError(e)) }
+    mode.disabled = false
+  })
   const add = el('button', { type: 'button', className: 'ghost', textContent: 'Pantau' })
   add.addEventListener('click', () => save(add, { name: input.value }))
   draw()

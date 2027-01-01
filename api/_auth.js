@@ -136,6 +136,7 @@ export const publicUser = (u) => ({
   notify: { on: Boolean(u.notify?.on), webhook: Boolean(u.notify?.webhook), dm: Boolean(u.notify?.dm) },
   favs: u.favs || [],
   watch: u.watch || [],
+  watchMode: u.watchMode === 'daily' ? 'daily' : 'instant',
   premium: isPremium(u),
   trial: { used: Boolean(u.trial), available: !u.trial && !isPremium(u) && u.roblox?.verified === true },
   owner: isOwner(u),
@@ -163,6 +164,9 @@ export const logPayment = (name, entry) => db.push('pays:' + name, JSON.stringif
 
 // Hapus akun beserta datanya. Penanda trial sengaja dipertahankan supaya tidak bisa klaim ulang.
 export async function removeUser(u) {
+  // Riwayat pantauan ikut dihapus, supaya tidak terbawa bila username dipakai lagi
+  for (const p of ['wlog:', 'wfriends:']) for (const k of await db.keys(p + u.name + ':')) await db.del(k)
+  await Promise.all(['wdg:', 'wdsent:', 'watch:'].map((p) => db.del(p + u.name)))
   if (u.roblox && (await db.get('rb:' + u.roblox.id)) === u.name) await db.del('rb:' + u.roblox.id)
   if (u.discord?.id && (await db.get('dc:' + u.discord.id)) === u.name) await db.del('dc:' + u.discord.id)
   if (u.discord?.id && (await db.get('dcreg:' + u.discord.id)) === u.name) await db.del('dcreg:' + u.discord.id)
