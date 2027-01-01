@@ -184,18 +184,20 @@ async function act(req, res) {
   // Pengumuman ke channel info: webhook yang sama dengan '🎁 Kode redeem Premium', selalu diakhiri mention role
   if (body.action === 'info-send') {
     const text = String(body.text || '').trim()
-    let file = null
-    if (body.image) {
-      const m = /^data:image\/(png|jpeg|gif|webp);base64,([A-Za-z0-9+/]+=*)$/.exec(String(body.image))
+    const images = Array.isArray(body.images) ? body.images : []
+    if (images.length > 10) return fail(res, 400, 'Maksimal 10 gambar.')
+    const files = []
+    for (const [i, image] of images.entries()) {
+      const m = /^data:image\/(png|jpeg|gif|webp);base64,([A-Za-z0-9+/]+=*)$/.exec(String(image))
       if (!m) return fail(res, 400, 'Gambar harus PNG, JPG, GIF, atau WEBP.')
-      file = { data: Buffer.from(m[2], 'base64'), type: 'image/' + m[1], name: 'info.' + (m[1] === 'jpeg' ? 'jpg' : m[1]) }
-      if (file.data.length > IMAGE_MAX) return fail(res, 400, 'Gambar maksimal 3 MB.')
+      files.push({ data: Buffer.from(m[2], 'base64'), type: 'image/' + m[1], name: `info-${i + 1}.${m[1] === 'jpeg' ? 'jpg' : m[1]}` })
     }
-    if ((!text && !file) || text.length > INFO_MAX) return fail(res, 400, `Isi teks (maksimal ${INFO_MAX} karakter) atau pilih gambar.`)
+    if (files.reduce((n, f) => n + f.data.length, 0) > IMAGE_MAX) return fail(res, 400, 'Total gambar maksimal 3 MB.')
+    if ((!text && !files.length) || text.length > INFO_MAX) return fail(res, 400, `Isi teks (maksimal ${INFO_MAX} karakter) atau pilih gambar.`)
     if (!process.env.REDEEM_WEBHOOK_URL) return fail(res, 503, 'REDEEM_WEBHOOK_URL belum diisi di environment.')
     try {
       // Hanya role ini yang boleh ter-ping; @everyone atau mention lain di isi pesan tidak berefek
-      await sendWebhook(process.env.REDEEM_WEBHOOK_URL, { content: [text, `<@&${INFO_ROLE_ID}>`].filter(Boolean).join('\n\n'), allowed_mentions: { roles: [INFO_ROLE_ID] } }, file)
+      await sendWebhook(process.env.REDEEM_WEBHOOK_URL, { content: [text, `<@&${INFO_ROLE_ID}>`].filter(Boolean).join('\n\n'), allowed_mentions: { roles: [INFO_ROLE_ID] } }, files)
     } catch (e) {
       console.error('webhook info gagal', e.status ?? e.message)
       return fail(res, 502, e.status ? `Discord menolak pesan (HTTP ${e.status}).` : 'Gagal mengirim ke Discord. Cek channel dulu sebelum kirim ulang.')

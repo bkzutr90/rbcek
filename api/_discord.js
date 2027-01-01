@@ -4,18 +4,18 @@ export const WEBHOOK_RE = /^https:\/\/(?:discord|discordapp)\.com\/api\/(?:v\d+\
 export const DISCORD_ID_RE = /^\d{15,25}$/
 export const botReady = () => Boolean(process.env.DISCORD_BOT_TOKEN)
 
-export async function sendWebhook(url, payload, file) {
+export async function sendWebhook(url, payload, files = []) {
   if (!WEBHOOK_RE.test(url)) throw new Error('Webhook tidak valid.')
   let body = JSON.stringify({ username: 'Cek Akun Roblox', allowed_mentions: { parse: [] }, ...payload })
   let headers = { 'Content-Type': 'application/json' }
-  if (file) { // lampiran gambar dikirim sebagai multipart, Content-Type diisi otomatis oleh fetch
+  if (files.length) { // lampiran gambar dikirim sebagai multipart, Content-Type diisi otomatis oleh fetch
     const form = new FormData()
     form.append('payload_json', body)
-    form.append('files[0]', new Blob([file.data], { type: file.type }), file.name)
+    files.forEach((f, i) => form.append(`files[${i}]`, new Blob([f.data], { type: f.type }), f.name))
     body = form
     headers = {}
   }
-  const r = await fetch(url, { method: 'POST', headers, body, signal: AbortSignal.timeout(file ? 15000 : 3500) })
+  const r = await fetch(url, { method: 'POST', headers, body, signal: AbortSignal.timeout(files.length ? 15000 : 3500) })
   if (!r.ok) throw Object.assign(new Error('webhook ' + r.status), { status: r.status })
 }
 

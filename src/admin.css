@@ -67,4 +67,4 @@ body.info #dash, body:not(.info) #kirim, body:not(.in) #kirim { display: none; }
 #kirim button { background: linear-gradient(180deg,#3d86ff,#1442e0); color: #fff; font-weight: 700; }
 #kirim button:disabled { opacity: .5; }
 #kirim .preview img { display: block; max-width: 100%; max-height: 320px; margin-top: 10px; border-radius: 10px; }
-#kirim .preview img[hidden], #kirim button[hidden] { display: none; }
+#kirim button[hidden] { display: none; }
