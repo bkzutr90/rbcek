@@ -169,52 +169,27 @@ function shell(title, sub, ...content) {
       el('h1', {}, title + ' ', el('em', { textContent: 'Akun' })), el('p', { className: 'muted', textContent: sub }), ...content))
 }
 
-// ---------- Lupa password: akun tidak punya email, jadi lewat bio Roblox atau DM Discord ----------
-function renderForgot(method = state.mailReady ? 'email' : 'roblox') {
-  const tab = (label, m) => el('button', { type: 'button', textContent: label, onclick: () => renderForgot(m) })
-  const tabs = el('nav', {}, ...(state.mailReady ? [tab('Lewat email', 'email')] : []), tab('Lewat bio Roblox', 'roblox'), ...(state.discordBot ? [tab('Lewat Discord', 'discord')] : []))
-  const order = [...(state.mailReady ? ['email'] : []), 'roblox', 'discord']
-  tabs.children[order.indexOf(method)]?.setAttribute('aria-pressed', 'true')
+// ---------- Lupa password: link reset dikirim ke email atau DM Discord ----------
+function renderForgot(method = state.mailReady ? 'email' : 'discord') {
+  const methods = [...(state.mailReady ? [['email', 'Lewat email']] : []), ...(state.discordBot ? [['discord', 'Lewat Discord']] : [])]
   const back = el('button', { type: 'button', className: 'linkbtn', textContent: '← Kembali ke Masuk', onclick: () => renderGuest('login') })
+  const foot = el('p', { className: 'muted fine' }, back)
+  if (!methods.length) return shell('Lupa', 'Atur ulang password', el('p', { className: 'muted', textContent: 'Reset password belum tersedia. Hubungi owner lewat halaman Bantuan.' }), foot)
+  const tabs = el('nav', {}, ...methods.map(([m, label]) => el('button', { type: 'button', textContent: label, onclick: () => renderForgot(m) })))
+  tabs.children[methods.findIndex(([m]) => m === method)]?.setAttribute('aria-pressed', 'true')
   const user = el('input', { name: 'username', placeholder: 'Username akun ini', autocomplete: 'username', maxLength: 20, required: true, spellcheck: false, autocapitalize: 'none' })
-  const rb = el('input', { placeholder: 'Username Roblox yang tertaut', maxLength: 20, required: true, spellcheck: false, autocapitalize: 'none' })
-  const btn = el('button', { textContent: { roblox: 'Minta kode', discord: 'Kirim kode ke DM', email: 'Kirim kode ke email' }[method] })
-  const form = el('form', {}, user, ...(method === 'roblox' ? [rb] : []), btn)
-  const note = el('p', { className: 'muted fine', textContent: method === 'roblox'
-    ? 'Hanya untuk akun yang username Robloxnya sudah diverifikasi. Kamu akan menempel kode di bio Roblox untuk membuktikan akun ini milikmu.'
-    : method === 'email' ? 'Kode 6 digit dikirim ke email yang sudah diverifikasi di akun ini.'
-    : 'Hanya untuk akun yang sudah menautkan Discord. Kode 6 digit dikirim lewat DM dari bot.' })
+  const btn = el('button', { textContent: 'Kirim link reset' })
+  const form = el('form', {}, user, btn)
+  const target = method === 'email' ? 'email yang sudah diverifikasi' : 'DM Discord yang tertaut'
   form.addEventListener('submit', (e) => {
     e.preventDefault()
-    run(btn, 'Memproses…', async () => {
-      const d = await must(await post('forgot', { username: user.value, method, roblox: rb.value }))
-      renderForgotStep(method, user.value.trim().toLowerCase(), d.code)
-      if (method === 'email') toast.ok('Jika akun ini punya email terverifikasi, kode sudah dikirim.', 6000)
-      if (method === 'discord') toast.ok('Jika akun ini punya Discord tertaut, kode sudah dikirim ke DM.', 6000)
+    run(btn, 'Mengirim…', async () => {
+      await must(await post('forgot', { username: user.value, method }))
+      shell('Cek', 'Link reset password', el('p', { className: 'muted', textContent: `Kalau akun ini punya ${target}, link reset sudah dikirim ke sana. Link berlaku 15 menit.` }), foot)
     })
   })
-  shell('Lupa', 'Atur ulang password', tabs, form, note, el('p', { className: 'muted fine' }, back))
+  shell('Lupa', 'Atur ulang password', tabs, form, el('p', { className: 'muted fine', textContent: `Link reset dikirim ke ${target} di akun ini.` }), foot)
   user.focus()
-}
-
-function renderForgotStep(method, name, code) {
-  const pass = el('input', { type: 'password', placeholder: 'Password baru (min. 6 karakter)', autocomplete: 'new-password', maxLength: 72, required: true })
-  const dcCode = el('input', { placeholder: 'Kode 6 digit', inputMode: 'numeric', maxLength: 6, required: true, autocomplete: 'one-time-code' })
-  const btn = el('button', { textContent: 'Atur password baru' })
-  const form = el('form', {}, ...(method !== 'roblox' ? [dcCode] : []), pass, btn)
-  form.addEventListener('submit', (e) => {
-    e.preventDefault()
-    run(btn, 'Memeriksa…', async () => {
-      await must(await post('reset', { username: name, password: pass.value, code: dcCode.value }))
-      await load()
-      toast.ok('Password diperbarui dan kamu sudah masuk.')
-    })
-  })
-  const intro = method === 'roblox'
-    ? [el('p', { className: 'muted', textContent: 'Tempel kode ini di Bio akun Roblox-mu, simpan, lalu isi password baru:' }), codeBox(code),
-       el('p', { className: 'muted fine' }, extLink('https://www.roblox.com/my/account#!/info', 'Buka pengaturan Roblox'), '. Kode berlaku 15 menit dan boleh dihapus dari bio setelah berhasil.')]
-    : [el('p', { className: 'muted', textContent: `Masukkan kode dari ${method === 'email' ? 'email (cek juga Spam)' : 'DM Discord'} dan password barumu. Kode berlaku 10 menit.` })]
-  shell('Lupa', 'Atur ulang password', ...intro, form, el('p', { className: 'muted fine' }, el('button', { type: 'button', className: 'linkbtn', textContent: '← Mulai ulang', onclick: () => renderForgot(method) })))
 }
 
 // ---------- Sudah masuk: profil ----------

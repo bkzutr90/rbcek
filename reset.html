@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="referrer" content="no-referrer" />
+  <title>Reset Password – Roblox Checker</title>
+  <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/src/style.css" />
+  <link rel="stylesheet" href="/src/site.css" />
+  <link rel="stylesheet" href="/src/dashboard.css" />
+  <link rel="stylesheet" href="/src/bento.css" />
+  <link rel="icon" href="/favicon.ico" />
+</head>
+<body class="akun site auth">
+  <main class="acct" style="max-width:480px;margin:0 auto">
+    <div class="auth-card">
+      <h1>Reset <em>Password</em></h1>
+      <p class="muted" id="info">Buat password baru untuk akunmu.</p>
+      <form id="form">
+        <input id="pw" type="password" placeholder="Password baru (min. 6 karakter)" autocomplete="new-password" minlength="6" maxlength="72" required />
+        <input id="pw2" type="password" placeholder="Ulangi password baru" autocomplete="new-password" minlength="6" maxlength="72" required />
+        <button id="btn">Simpan password</button>
+      </form>
+      <p class="muted fine"><a href="/akun">← Kembali ke Masuk</a></p>
+    </div>
+  </main>
+  <script type="module" src="/src/reset.js"></script>
+</body>
+</html>

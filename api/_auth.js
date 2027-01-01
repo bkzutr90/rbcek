@@ -167,6 +167,7 @@ export const logPayment = (name, entry) => db.push('pays:' + name, JSON.stringif
 export async function removeUser(u) {
   if (u.email) await db.del('em:' + u.email)
   await db.del('eml:' + u.name)
+  await db.del('rstl:' + u.name)
   // Riwayat pantauan ikut dihapus, supaya tidak terbawa bila username dipakai lagi
   for (const p of ['wlog:', 'wfriends:']) for (const k of await db.keys(p + u.name + ':')) await db.del(k)
   await Promise.all(['wdg:', 'wdsent:', 'watch:'].map((p) => db.del(p + u.name)))

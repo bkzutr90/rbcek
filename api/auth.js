@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { timingSafeEqual } from 'node:crypto'
 import { guard, isBot } from './_guard.js'
 import { db, dbReady } from './_db.js'
@@ -33,7 +33,7 @@ export const config = { maxDuration: 60 }
 // aksi -> batas permintaan per menit per IP
 const LIMITS = {
   login: 10, logout: 30, me: 60, roblox: 10, 'roblox-verify': 12, stalks: 30, grant: 10,
-  password: 6, trial: 5, delete: 4, forgot: 5, reset: 8, 'discord-start': 5, 'discord-verify': 10, 'discord-unlink': 10, notify: 10, payments: 20, 'bot-profile': 30, 'bot-cek': 30, 'bot-friends': 30, 'bot-watch': 5, 'bot-redeem': 20, 'bot-checkin': 20, 'bot-pantau': 20, 'bot-history': 30, history: 30, 'history-clear': 5, testimonials: 30, testimonial: 3, 'my-testimonial': 30, bulk: 3, apikey: 10, checkin: 5, announce: 30, sessions: 20, 'sessions-revoke': 5, 'email-send': 3, 'email-verify': 8, support: 3, tickets: 30, 'ticket-reply': 6, suspended: 20, fav: 30, cards: 30, watch: 20, redeem: 10, 
+  password: 6, trial: 5, delete: 4, forgot: 5, 'reset-link': 8, 'discord-start': 5, 'discord-verify': 10, 'discord-unlink': 10, notify: 10, payments: 20, 'bot-profile': 30, 'bot-cek': 30, 'bot-friends': 30, 'bot-watch': 5, 'bot-redeem': 20, 'bot-checkin': 20, 'bot-pantau': 20, 'bot-history': 30, history: 30, 'history-clear': 5, testimonials: 30, testimonial: 3, 'my-testimonial': 30, bulk: 3, apikey: 10, checkin: 5, announce: 30, sessions: 20, 'sessions-revoke': 5, 'email-send': 3, 'email-verify': 8, support: 3, tickets: 30, 'ticket-reply': 6, suspended: 20, fav: 30, cards: 30, watch: 20, redeem: 10, 
 }
 const GET_ACTIONS = new Set(['me', 'stalks', 'payments', 'bot-profile', 'bot-cek', 'bot-watch', 'bot-friends', 'bot-history', 'cards', 'announce', 'sessions', 'history', 'testimonials', 'my-testimonial'])
 const TRIAL_DAYS = 3
@@ -78,7 +78,7 @@ export default async function handler(req, res) {
     if (action === 'logout') { await destroySession(req, res); return res.status(200).json({ ok: true }) }
     if (action === 'grant') return await grant(req, res)
     if (action === 'forgot') return await forgot(req, res)
-    if (action === 'reset') return await reset(req, res)
+    if (action === 'reset-link') return await resetLink(req, res)
 
     const me = await getUser(req)
     if (action === 'fav') return await fav(req, res, me)
@@ -706,72 +706,54 @@ async function emailVerify(req, res, me) {
   await saveUser(me)
   await db.set('em:' + email, me.name)
   await db.del('eml:' + me.name)
-  await db.del('rst:' + me.name)
+  await db.del('rstl:' + me.name)
   res.status(200).json({ email })
 }
 
+const sha = (v) => createHash('sha256').update(v).digest('hex')
+
+async function mailReset(to, url) {
+  if ((await db.incr('emto:' + to, 3600)) > 5) throw new Error('batas email per jam')
+  await sendMail(to, 'Reset password Roblox Checker', `Klik link ini untuk membuat password baru:\n${url}\n\nBerlaku 15 menit dan hanya bisa dipakai sekali. Abaikan email ini jika bukan kamu yang meminta.`)
+}
+
+// Link dari email: "<username>.<token>"
+async function resetLink(req, res) {
+  const body = await readBody(req)
+  const [name, token] = String(body.link || '').split('.')
+  const pw = String(body.password || '')
+  if (pw.length < 6 || pw.length > 72) return fail(res, 400, 'Password baru minimal 6 karakter (maksimal 72).')
+  const bad = () => fail(res, 400, 'Link sudah kedaluwarsa atau sudah dipakai. Minta link baru.')
+  const raw = USER_RE.test(name || '') && token ? await db.get('rstl:' + name) : null
+  if (!raw) return bad()
+  const r = JSON.parse(raw)
+  const u = await loadUser(name)
+  if (!u || r.hash !== sha(token) || r.sv !== (u.sv || 0)) return bad()
+  await db.del('rstl:' + name)
+  await db.del('fail:' + name)
+  await setPassword(res, u, pw)
+  res.status(200).json({ ok: true })
+}
+
+// Reset password: link sekali pakai dikirim ke email atau DM Discord
 async function forgot(req, res) {
   const body = await readBody(req)
   const name = String(body.username || '').trim().toLowerCase()
-  const method = ['discord', 'email'].includes(body.method) ? body.method : 'roblox'
+  const method = body.method === 'discord' ? 'discord' : 'email'
+  if (method === 'email' && !mailReady()) return fail(res, 503, 'Reset lewat email belum diaktifkan di server.')
+  if (method === 'discord' && !botReady()) return fail(res, 503, 'Reset lewat Discord belum diaktifkan di server.')
   const u = await loadUser(name)
   if (u && (await db.incr('rstn:' + name, 3600)) > 10) return fail(res, 429, 'Terlalu banyak permintaan reset untuk akun ini. Coba lagi dalam 1 jam.')
 
-  if (method === 'roblox') {
-    const rb = String(body.roblox || '').trim().replace(/^@/, '').toLowerCase()
-    const code = newCode('RST')
-    if (u?.roblox?.verified === true && u.roblox.name.toLowerCase() === rb)
-      await db.set('rst:' + name, JSON.stringify({ method, code }), { ex: VERIFY_TTL })
-    else await sleep(300)
-    return res.status(200).json({ ok: true, code, ttl: VERIFY_TTL })
-  }
-  if (method === 'email') {
-    if (!mailReady()) return fail(res, 503, 'Reset lewat email belum diaktifkan di server.')
-    // Jawaban selalu sama, supaya tidak bisa dipakai menebak akun mana yang ada
-    if (u?.email) {
-      const code = newDigits()
-      await db.set('rst:' + name, JSON.stringify({ method, code }), { ex: DM_CODE_TTL })
-      await db.del('rsta:' + name)
-      await mailCode(u.email, code, 'reset password').catch((e) => console.error('email reset gagal', e.message))
-    } else await sleep(1000)
-    return res.status(200).json({ ok: true, ttl: DM_CODE_TTL })
-  }
-  if (!botReady()) return fail(res, 503, 'Reset lewat Discord belum diaktifkan di server.')
-  if (u?.discord?.id) {
-    const code = newDigits()
-    await db.set('rst:' + name, JSON.stringify({ method, code }), { ex: DM_CODE_TTL })
-    await db.del('rsta:' + name)
-    await sendDm(u.discord.id, { content: `Kode reset password Cek Akun Roblox untuk **${name}**: **${code}**\nBerlaku 10 menit. Abaikan pesan ini jika bukan kamu yang meminta.` })
-      .catch((e) => console.error('DM reset gagal', e.message))
-  } else await sleep(300)
-  res.status(200).json({ ok: true, ttl: DM_CODE_TTL })
-}
-
-async function reset(req, res) {
-  const body = await readBody(req)
-  const name = String(body.username || '').trim().toLowerCase()
-  const pw = String(body.password || '')
-  if (pw.length < 6 || pw.length > 72) return fail(res, 400, 'Password baru minimal 6 karakter (maksimal 72).')
-  const bad = () => fail(res, 400, 'Verifikasi gagal. Periksa kode, lalu coba lagi.')
-  const raw = USER_RE.test(name) ? await db.get('rst:' + name) : null
-  const u = raw ? await loadUser(name) : null
-  if (!raw || !u) { await sleep(300); return bad() }
-  const r = JSON.parse(raw)
-
-  let ok = false
-  if (r.method === 'roblox') {
-    if (u.roblox?.verified !== true) return bad()
-    try { ok = bioHasCode(await fetchBio(u.roblox.id), r.code) } catch (e) { return fail(res, 502, 'Roblox tidak merespons. Coba lagi.') }
-    if (!ok) return fail(res, 422, 'Kode belum ditemukan di bio Roblox. Simpan bio, tunggu beberapa detik, lalu coba lagi.')
-  } else {
-    if ((await db.incr('rsta:' + name, DM_CODE_TTL)) > 5) { await db.del('rst:' + name); return fail(res, 429, 'Terlalu banyak tebakan. Minta kode baru.') }
-    const a = Buffer.from(String(body.code || '').trim()), b = Buffer.from(r.code)
-    ok = a.length === b.length && timingSafeEqual(a, b)
-    if (!ok) return bad()
-  }
-  await db.del('rst:' + name)
-  await db.del('fail:' + name)
-  await setPassword(res, u, pw)
+  // Jawaban selalu sama, supaya tidak bisa dipakai menebak akun mana yang ada
+  if (method === 'email' ? u?.email : u?.discord?.id) {
+    const token = randomBytes(32).toString('base64url')
+    await db.set('rstl:' + name, JSON.stringify({ hash: sha(token), sv: u.sv || 0 }), { ex: 900 })
+    const url = `${process.env.SITE_URL || `https://${req.headers.host}`}/reset#${name}.${token}`
+    const send = method === 'email' ? mailReset(u.email, url)
+      : sendDm(u.discord.id, { content: `Reset password Roblox Checker untuk **${name}**:\n<${url}>\nBerlaku 15 menit, sekali pakai. Abaikan pesan ini jika bukan kamu yang meminta.` })
+    await send.catch((e) => console.error('kirim link reset gagal', e.message))
+  } else await sleep(1000)
   res.status(200).json({ ok: true })
 }
 
