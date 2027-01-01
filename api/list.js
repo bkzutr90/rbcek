@@ -2,6 +2,7 @@ import { cloudReady, cloudFriends } from './_cloud.js'
 import { guard } from './_guard.js'
 import { getUser, isPremium, isOwner } from './_auth.js'
 import { hasOpened } from './_quota.js'
+import { isHidden } from './_hide.js'
 
 export const config = { maxDuration: 60 }
 
@@ -110,6 +111,7 @@ export default async function handler(req, res) {
     if (!me) return res.status(401).json({ error: 'Masuk dulu untuk melihat daftar ini.', needLogin: true })
     if (!(await hasOpened(me, Number(id))))
       return res.status(403).json({ error: 'Sesi cek sudah berakhir. Klik “Cek sekarang” lagi.' })
+    if (social && (await isHidden(id, me))) return res.status(403).json({ error: 'Pemilik akun menyembunyikan daftar ini.' })
     const data = social ? await people(id, type, cursor, isPremium(me) || isOwner(me)) : await things(id, type, cursor)
     res.setHeader('Cache-Control', 'private, max-age=120')
     res.status(200).json(data)

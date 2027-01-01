@@ -3,6 +3,7 @@ import { addRecent } from './_recent.js'
 import { guard } from './_guard.js'
 import { trackCheck, trackSeen } from './_stats.js'
 import { getUser, isPremium, isOwner } from './_auth.js'
+import { isHidden } from './_hide.js'
 import { logLookup } from './_stalk.js'
 import { db, dbReady } from './_db.js'
 import { reserve, readQuota, isVerified, FREE_LIMIT } from './_quota.js'
@@ -191,8 +192,10 @@ export default async function handler(req, res) {
     }
 
     const head0 = head?.data[0]?.imageUrl ?? null
+    const hidden = await isHidden(id, me)
+    const unlisted = await isHidden(id) // daftar publik: disembunyikan siapa pun yang mengecek
     // Kartu profil otomatis di /akun bukan pencarian: jangan masuk riwayat atau daftar mana pun
-    if (!autoProfile) await addRecent({ name: user.name, displayName: user.displayName, head: head0 }).catch((e) => console.error('recent gagal', e.message))
+    if (!autoProfile && !unlisted) await addRecent({ name: user.name, displayName: user.displayName, head: head0 }).catch((e) => console.error('recent gagal', e.message))
 
     if (!autoProfile) await trackSeen({ name: user.name, displayName: user.displayName, head: head0, by: me.name }).catch((e) => console.error('riwayat cek gagal', e.message))
     if (!autoProfile) await trackCheck(user.name).catch((e) => console.error('hitung cek gagal', e.message))
@@ -222,14 +225,14 @@ export default async function handler(req, res) {
       followers: followers?.count ?? null,
       following: following?.count ?? null,
       groups: groups?.data.map((g) => ({ id: g.group.id, name: g.group.name, role: g.role.name, rank: g.role.rank, members: g.group.memberCount })) ?? null,
-      presence: presenceType,
+      presence: hidden ? 0 : presenceType,
       ...(presenceType == null && { presenceError }),
-      game,
+      game: hidden ? null : game,
       official: official?.map((b) => b.name) ?? [],
       primary: primary?.group?.name ?? null,
       avatarType: body?.playerAvatarType ?? null,
-      history: lockHistory ? [mask(history[0])] : history,
-      ...(lockHistory && { historyTotal: history.length }),
+      history: hidden ? [] : lockHistory ? [mask(history[0])] : history,
+      ...(!hidden && lockHistory && { historyTotal: history.length }),
     }
 
     // Hasil sudah lengkap disusun: baru kuota resmi terpakai

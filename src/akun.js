@@ -70,6 +70,28 @@ const checkRow = (label, checked) => {
   return Object.assign(el('label', { className: 'dc-skip' }, input, label), { input })
 }
 
+// ---------- Sembunyikan dari stalk (Premium) ----------
+function hideBox(u) {
+  const box = el('section', { className: 'box' }, el('h3', { textContent: 'Sembunyikan dari stalk' }),
+    el('p', { className: 'muted fine', textContent: 'Akunmu tidak muncul di daftar “baru di-stalking”. Status online, game, username lama, dan daftar teman disembunyikan dari pengguna lain. Khusus Premium.' }))
+  if (!u.premium) return box
+  const row = checkRow('Sembunyikan akunku', u.hide)
+  row.input.addEventListener('change', async () => {
+    row.input.disabled = true
+    try {
+      await must(await post('hide', { on: row.input.checked }))
+      await load()
+      toast.ok('Pengaturan tersimpan.')
+    } catch (e) {
+      row.input.checked = !row.input.checked
+      row.input.disabled = false
+      toast.error(netError(e))
+    }
+  })
+  box.append(row)
+  return box
+}
+
 // Kontak owner untuk kendala pembayaran
 const OWNER_DISCORD = 'https://discord.com/users/473850235727249439'
 const ownerLink = (text = 'Hubungi owner di Discord') =>
@@ -219,7 +241,7 @@ function renderDashboard(u, head, stalkBox, help) {
     profil: el('div', {}, el('p', { className: 'box muted', textContent: u.roblox ? 'Memuat profil…' : 'Pasang username Roblox di menu Pengaturan untuk menampilkan profilmu.' })),
     stalk: el('div', {}, stalkBox),
     premium: el('div', {}, ...[premiumNotice(u), u.owner ? null : premiumBox(u), u.premium ? apiCard() : card('API developer (Premium)', sample('GET data akun Roblox pakai kunci API-mu', 'Bisa dibatasi dengan whitelist IP')), help].filter(Boolean)),
-    atur: el('div', {}, head, emailBox(u), u.discord && !u.roblox?.verified ? el('section', { className: 'box' }, el('h3', { textContent: 'ID Discord kamu' }), el('p', { textContent: `${u.discord.id} (tertaut ✓)` })) : null, robloxBox(u), ...(u.roblox?.verified ? [notifyBox(u)] : []), securityBox(u)),
+    atur: el('div', {}, head, emailBox(u), u.discord && !u.roblox?.verified ? el('section', { className: 'box' }, el('h3', { textContent: 'ID Discord kamu' }), el('p', { textContent: `${u.discord.id} (tertaut ✓)` })) : null, robloxBox(u), ...(u.roblox?.verified ? [notifyBox(u), hideBox(u)] : []), securityBox(u)),
   }
   panes.favorit = el('div', {}, favCard(u), watchCard(u), bulkCard(u), historyCard())
   panes.bonus = el('div', {}, bonusCard(u), testiCard())
@@ -574,6 +596,7 @@ function compareTable() {
     ['Daftar teman', '6 pertama', 'Semua + cari'],
     ['Stalk', 'Jumlah saja', 'Waktu, lokasi, perangkat'],
     ['Notifikasi stalk', '🔒', '✓'],
+    ['Sembunyikan dari stalk', '🔒', '✓'],
     ['Pantau akun', '🔒', '5 akun'],
     ['Cek banyak', '🔒', '20 sekaligus'],
     ['API developer', '🔒', '✓'],

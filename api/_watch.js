@@ -2,6 +2,7 @@
 // Nilai null = gagal dibaca: dilewati, supaya gangguan Roblox tidak dikira perubahan.
 import { fetchPresence, fetchCloudUser } from './user.js'
 import { db } from './_db.js'
+import { isHidden } from './_hide.js'
 
 const get = (url) => fetch(url, { signal: AbortSignal.timeout(6000) }).then((r) => (r.ok ? r.json() : Promise.reject(new Error('Roblox HTTP ' + r.status))))
 const safe = (p) => p.catch((e) => { console.error('pantau: data gagal', e.status ?? e.message); return null })
@@ -28,7 +29,7 @@ function joinLink(p) {
   return root ? `🔗 server tidak bisa diakses, buka gamenya: <https://www.roblox.com/games/${root}>` : ''
 }
 
-export async function snapshot(id, src) {
+export async function snapshot(id, src, viewer) {
   const [info, friends, cloud] = await Promise.all([
     get(`https://users.roblox.com/v1/users/${id}`),
     safe(get(`https://friends.roblox.com/v1/users/${id}/friends/count`)),
@@ -37,7 +38,7 @@ export async function snapshot(id, src) {
   const p = src.presence.get(id)
   let presence = p?.userPresenceType ?? null
   if (presence === 0 && Date.now() - Date.parse(p.lastOnline) < 2 * 60 * 1000) presence = 1
-  return {
+  const now = {
     id: info.id, name: info.name, displayName: info.displayName, banned: info.isBanned,
     presence,
     game: presence === 2 ? p.lastLocation || '' : presence === null ? null : '',
@@ -46,6 +47,9 @@ export async function snapshot(id, src) {
     avatar: src.avatar.get(id) ?? null,
     friends: friends?.count ?? null,
   }
+  // null = dilewati oleh diff, jadi status, game, dan teman akun tersembunyi tidak dikabarkan
+  if (await isHidden(id, viewer)) Object.assign(now, { presence: null, game: null, join: null, friends: null })
+  return now
 }
 
 const STATUS = ['⚫ offline', '🔵 online', '🟢 sedang bermain', '🟠 di Roblox Studio']

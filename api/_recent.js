@@ -48,3 +48,9 @@ export async function getRecent(limit = SHOW) {
   const [{ result: vals }] = await redis([['MGET', ...names.map((n) => 'recent:u:' + n)]])
   return (vals ?? []).filter(Boolean).map((v) => JSON.parse(v))
 }
+
+export async function removeRecent(name) {
+  const key = name.toLowerCase()
+  if (!shared) return void mem.delete(key)
+  await redis([['ZREM', 'recent:time', key], ['DEL', 'recent:u:' + key]])
+}

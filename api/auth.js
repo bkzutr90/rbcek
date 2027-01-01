@@ -15,6 +15,8 @@ import { clientInfo, trackSeen, trackCheck } from './_stats.js'
 import { addRecent } from './_recent.js'
 import { findRobloxUser, fetchBio, bioHasCode } from './_roblox.js'
 import { fetchPresence, fetchCloudUser } from './user.js'
+import { isHidden } from './_hide.js'
+import { removeRecent } from './_recent.js'
 import { cloudReady, cloudFriends } from './_cloud.js'
 import { PLANS } from './_paket.js'
 import { takoReady, sweep } from './_tako.js'
@@ -107,6 +109,7 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true })
     }
     if (action === 'watch') return await watch(req, res, me)
+    if (action === 'hide') return await setHide(req, res, me)
     if (action === 'email-send') return await emailSend(req, res, me)
     if (action === 'email-verify') return await emailVerify(req, res, me)
     if (action === 'redeem') return await redeem(req, res, me)
@@ -937,12 +940,13 @@ async function botCek(req, res) {
     ])
     await slot.commit()
     // Jejaknya sama dengan cek lewat website
-    await addRecent({ name: info.name, displayName: info.displayName, head }).catch((e) => console.error('recent gagal', e.message))
+    const hidden = await isHidden(found.id, me)
+    if (!(await isHidden(found.id))) await addRecent({ name: info.name, displayName: info.displayName, head }).catch((e) => console.error('recent gagal', e.message))
     await trackSeen({ name: info.name, displayName: info.displayName, head, by: me.name }).catch((e) => console.error('riwayat cek gagal', e.message))
     await trackCheck(info.name).catch((e) => console.error('hitung cek gagal', e.message))
     await logLookup(req, info.name, info.id, 'Bot Discord').catch((e) => console.error('catat stalk gagal', e.message))
     await db.push('hist:' + me.name, JSON.stringify({ name: info.name, t: Date.now() }), 30, 90 * 86400).catch(() => {})
-    res.status(200).json({ id: info.id, name: info.name, displayName: info.displayName, created: info.created, banned: info.isBanned, verified: info.hasVerifiedBadge, bio: (typeof cloud?.about === 'string' && cloud.about) || info.description || '', friends, followers, followings, presence: online, head, quota: await readQuota(me, req) })
+    res.status(200).json({ id: info.id, name: info.name, displayName: info.displayName, created: info.created, banned: info.isBanned, verified: info.hasVerifiedBadge, bio: (typeof cloud?.about === 'string' && cloud.about) || info.description || '', friends, followers, followings, presence: hidden ? 0 : online, head, quota: await readQuota(me, req) })
   } catch (e) {
     await slot.refund().catch(() => {})
     console.error('bot cek gagal', e.message)
@@ -958,6 +962,7 @@ async function botFriends(req, res) {
   const me = name ? await loadUser(name) : null
   if (!me || me.banned || me.discord?.id !== discord) return fail(res, 403, 'Akun website belum tertaut atau diblokir.')
   if (!Number.isSafeInteger(id) || id < 1 || !(await hasOpened(me, id))) return fail(res, 403, 'Cek dulu akunnya dengan /cek.')
+  if (await isHidden(id, me)) return fail(res, 403, 'Pemilik akun menyembunyikan daftar ini.')
   try {
     // Sumber data sama dengan website (api/list.js): Open Cloud dulu, cadangan endpoint publik.
     // Semua teman dikirim sekaligus; pembagian halaman dilakukan bot.
@@ -980,6 +985,20 @@ async function botFriends(req, res) {
     console.error('bot teman gagal', e.status ?? e.message)
     fail(res, 502, e.friendly || 'Daftar teman tidak bisa dimuat (mungkin disembunyikan).')
   }
+}
+
+async function setHide(req, res, me) {
+  if (req.method !== 'POST') return fail(res, 405, 'Metode tidak diizinkan.')
+  const on = (await readBody(req)).on === true
+  if (on && !isPremium(me)) return fail(res, 402, 'Fitur ini khusus Premium.')
+  if (on && me.roblox?.verified !== true) return fail(res, 403, 'Verifikasi akun Roblox dulu.')
+  me.hide = on
+  await saveUser(me)
+  if (on) {
+    await db.set('hide:' + me.roblox.id, me.name)
+    await removeRecent(me.roblox.name).catch((e) => console.error('hapus recent gagal', e.message))
+  } else if (me.roblox) await db.del('hide:' + me.roblox.id)
+  res.status(200).json({ ok: true, user: publicUser(me) })
 }
 
 async function watch(req, res, me) {
@@ -1043,7 +1062,7 @@ async function botWatch(req, res) {
     const changes = new Map()
     const send = (content) => sendDm(me.discord.id, { content })
     await Promise.allSettled(me.watch.map(async (w) => {
-      const now = await snapshot(w.id, src)
+      const now = await snapshot(w.id, src, me)
       const { notes, next } = diff(w, now, me.watchTypes)
       // Rincian nama ditaruh di akhir, jadi baris jumlah tetap terkirim walau nama gagal dimuat
       notes.push(...await friendChanges(me.name, w, now.friends, me.watchTypes).catch((e) => { console.error('pantau teman gagal', e.message); return [] }))

@@ -135,6 +135,7 @@ export const publicUser = (u) => ({
   discord: u.discord ? { id: u.discord.id, at: u.discord.at } : null,
   notify: { on: Boolean(u.notify?.on), webhook: Boolean(u.notify?.webhook), dm: Boolean(u.notify?.dm) },
   favs: u.favs || [],
+  hide: u.hide === true,
   email: u.email || '',
   watch: u.watch || [],
   watchMode: u.watchMode === 'daily' ? 'daily' : 'instant',
