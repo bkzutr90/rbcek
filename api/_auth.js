@@ -40,13 +40,13 @@ export async function checkPassword(pw, stored) {
 }
 
 // Vercel sudah mem-parse JSON ke req.body; di `npm run dev` body dibaca dari stream
-export async function readBody(req) {
+export async function readBody(req, max = 20000) {
   if (req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body)) return req.body
   if (typeof req.body === 'string') { try { return JSON.parse(req.body) } catch { return {} } }
   let raw = ''
   for await (const chunk of req) {
     raw += chunk
-    if (raw.length > 20000) break
+    if (raw.length > max) break
   }
   try { return JSON.parse(raw || '{}') } catch { return {} }
 }

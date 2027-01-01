@@ -15,6 +15,8 @@ import { STATUSES, CATEGORIES, getTicket, saveTicket, allTickets, tellUser } fro
 const INFO_ROLE_ID = '1438412601855049849'
 const INFO_MAX = 1900 // batas Discord 2000, sisanya untuk mention role
 
+const IMAGE_MAX = 3 * 1024 * 1024 // base64-nya masih muat di batas request Vercel (4,5 MB)
+
 const fail = (res, code, error) => res.status(code).json({ error })
 const parse = (v) => { try { return JSON.parse(v) } catch { return null } }
 const list = async (key) => (await db.range(key, 50)).map(parse).filter(Boolean)
@@ -109,7 +111,7 @@ export default async function handler(req, res) {
 }
 
 async function act(req, res) {
-  const body = await readBody(req)
+  const body = await readBody(req, 4.4e6) // cukup untuk gambar info (hanya owner yang sampai di sini)
   if (String(body.action).startsWith('ticket-')) {
     const t = await getTicket(String(body.id || ''))
     if (!t) return fail(res, 404, 'Tiket tidak ditemukan.')
@@ -182,16 +184,23 @@ async function act(req, res) {
   // Pengumuman ke channel info: webhook yang sama dengan '🎁 Kode redeem Premium', selalu diakhiri mention role
   if (body.action === 'info-send') {
     const text = String(body.text || '').trim()
-    if (!text || text.length > INFO_MAX) return fail(res, 400, `Isi info harus 1–${INFO_MAX} karakter.`)
+    let file = null
+    if (body.image) {
+      const m = /^data:image\/(png|jpeg|gif|webp);base64,([A-Za-z0-9+/]+=*)$/.exec(String(body.image))
+      if (!m) return fail(res, 400, 'Gambar harus PNG, JPG, GIF, atau WEBP.')
+      file = { data: Buffer.from(m[2], 'base64'), type: 'image/' + m[1], name: 'info.' + (m[1] === 'jpeg' ? 'jpg' : m[1]) }
+      if (file.data.length > IMAGE_MAX) return fail(res, 400, 'Gambar maksimal 3 MB.')
+    }
+    if ((!text && !file) || text.length > INFO_MAX) return fail(res, 400, `Isi teks (maksimal ${INFO_MAX} karakter) atau pilih gambar.`)
     if (!process.env.REDEEM_WEBHOOK_URL) return fail(res, 503, 'REDEEM_WEBHOOK_URL belum diisi di environment.')
     try {
       // Hanya role ini yang boleh ter-ping; @everyone atau mention lain di isi pesan tidak berefek
-      await sendWebhook(process.env.REDEEM_WEBHOOK_URL, { content: `${text}\n\n<@&${INFO_ROLE_ID}>`, allowed_mentions: { roles: [INFO_ROLE_ID] } })
+      await sendWebhook(process.env.REDEEM_WEBHOOK_URL, { content: [text, `<@&${INFO_ROLE_ID}>`].filter(Boolean).join('\n\n'), allowed_mentions: { roles: [INFO_ROLE_ID] } }, file)
     } catch (e) {
       console.error('webhook info gagal', e.status ?? e.message)
       return fail(res, 502, e.status ? `Discord menolak pesan (HTTP ${e.status}).` : 'Gagal mengirim ke Discord. Cek channel dulu sebelum kirim ulang.')
     }
-    await db.push('adminlog', JSON.stringify({ t: Date.now(), action: 'info-send', target: 'Discord', note: text.slice(0, 80) }), 50, 365 * 86400).catch(() => {})
+    await db.push('adminlog', JSON.stringify({ t: Date.now(), action: 'info-send', target: 'Discord', note: text.slice(0, 80) || 'gambar' }), 50, 365 * 86400).catch(() => {})
     return res.status(200).json({ ok: true })
   }
   if (body.action === 'announce-save') {
