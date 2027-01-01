@@ -39,3 +39,14 @@
 .box form.plain[hidden] { display: none; }
 .paybox label { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; font-size: .85rem; }
 .paybox label > * { width: 100%; }
+
+/* Dropdown: gaya dasar untuk semua browser, daftar pilihannya ikut digaya di browser yang mendukung base-select */
+.akun select { color: var(--ink, #eef2ff); background-color: #0a1230; border: 1px solid rgba(140,170,255,.25); border-radius: 12px; padding: 10px 14px; font: 500 .92rem Onest, system-ui, sans-serif; cursor: pointer; color-scheme: dark; }
+@supports (appearance: base-select) {
+  .akun select, .akun select::picker(select) { appearance: base-select; }
+  .akun select { display: inline-flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .akun select::picker(select) { margin-top: 6px; padding: 6px; background: #0d1740; border: 1px solid rgba(140,170,255,.3); border-radius: 14px; box-shadow: 0 16px 40px rgba(0,0,0,.45); }
+  .akun select option { padding: 10px 12px; border-radius: 9px; color: #eef2ff; background: transparent; cursor: pointer; }
+  .akun select option:hover, .akun select option:focus-visible { background: rgba(77,141,255,.2); }
+  .akun select option:checked { background: #2563eb; color: #fff; }
+}

@@ -50,3 +50,27 @@
   .site main.support { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 16px 12px 28px; }
   .support header img { display: block; max-width: 260px; margin: 0 auto; }
 }
+
+/* Dropdown: gaya dasar untuk semua browser, daftar pilihannya ikut digaya di browser yang mendukung base-select */
+.support select { color: var(--ink, #eef2ff); background-color: #0a1230; border: 1px solid rgba(140,170,255,.25); border-radius: 12px; padding: 10px 14px; font: 500 .92rem Onest, system-ui, sans-serif; cursor: pointer; color-scheme: dark; }
+@supports (appearance: base-select) {
+  .support select, .support select::picker(select) { appearance: base-select; }
+  .support select { display: inline-flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .support select::picker(select) { margin-top: 6px; padding: 6px; background: #0d1740; border: 1px solid rgba(140,170,255,.3); border-radius: 14px; box-shadow: 0 16px 40px rgba(0,0,0,.45); }
+  .support select option { padding: 10px 12px; border-radius: 9px; color: #eef2ff; background: transparent; cursor: pointer; }
+  .support select option:hover, .support select option:focus-visible { background: rgba(77,141,255,.2); }
+  .support select option:checked { background: #2563eb; color: #fff; }
+}
+
+/* Percakapan tiket: balasan admin di kiri, pesanmu di kanan */
+.support .chat { display: flex; flex-direction: column; gap: 10px; margin: 12px 0; max-height: 420px; overflow-y: auto; }
+.support .bubble { max-width: min(78%, 520px); padding: 10px 14px; border-radius: 16px; text-align: left; }
+.support .bubble b { font-size: .78rem; }
+.support .bubble p { margin: 2px 0; white-space: pre-wrap; overflow-wrap: anywhere; color: inherit; }
+.support .bubble time { display: block; font-size: .7rem; opacity: .7; text-align: right; }
+.support .bubble.owner { align-self: flex-start; background: #17234f; border: 1px solid rgba(140,170,255,.22); color: #e6ecff; border-bottom-left-radius: 4px; }
+.support .bubble.owner b { color: #7fb0ff; }
+.support .bubble.user { align-self: flex-end; background: #2563eb; color: #fff; border-bottom-right-radius: 4px; }
+.support .history details form { flex-direction: row; align-items: flex-end; gap: 8px; margin: 0; padding: 0 !important; background: none !important; border: 0 !important; box-shadow: none !important; backdrop-filter: none !important; }
+.support .history details form textarea { flex: 1; min-width: 0; resize: none; }
+.support .history details form button { width: auto; flex: none; padding: 12px 20px; margin: 0; }

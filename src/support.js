@@ -37,7 +37,8 @@ function card(t, open) {
   })
   const d = el('details', { open },
     el('summary', {}, el('b', { textContent: t.id }), copyButton(t.id), el('span', { className: 'badge ' + t.status, textContent: t.status }), unread ? el('span', { className: 'new', textContent: 'Balasan baru' }) : '', el('small', { textContent: `${t.category}, ${when(t.created)}` })),
-    ...t.msgs.map((m) => el('p', { className: m.from }, el('b', { textContent: m.from === 'owner' ? 'Admin' : 'Kamu' }), ` (${when(m.t)}): ${m.text}`)),
+    el('div', { className: 'chat' }, ...t.msgs.map((m) => el('div', { className: 'bubble ' + (m.from === 'owner' ? 'owner' : 'user') },
+      el('b', { textContent: m.from === 'owner' ? 'Admin' : 'Kamu' }), el('p', { textContent: m.text }), el('time', { textContent: when(m.t) })))),
     reply)
   d.dataset.id = t.id
   const read = () => { if (!d.open || !lastReply) return; save('tiket-dibaca', { ...load('tiket-dibaca', {}), [t.id]: lastReply }); d.querySelector('.new')?.remove() }
