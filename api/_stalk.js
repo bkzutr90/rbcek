@@ -61,14 +61,19 @@ const wibText = (t) => new Date(t).toLocaleString('id-ID', { day: 'numeric', mon
 // Kirim notifikasi Discord ke pemilik akun Roblox yang dicek (hanya Premium + username terverifikasi)
 const MAX_NOTIFY_PER_MIN = 6
 export async function notifyStalk(robloxId, v) {
+  // Alasan dilewati dicatat di log Vercel (cari "notif stalk"), tanpa URL webhook atau data pengunjung
+  const skip = (why) => console.log(`notif stalk dilewati (roblox ${robloxId}): ${why}`)
   const owner = await db.get('rb:' + robloxId)
-  if (!owner) return
+  if (!owner) return skip('tidak ada akun website yang terhubung (rb: kosong)')
   const raw = await db.get('u:' + owner)
-  if (!raw) return
+  if (!raw) return skip('data akun tidak ditemukan')
   const u = JSON.parse(raw)
   const n = u.notify
-  if (u.banned || !n?.on || !isPremium(u) || u.roblox?.verified !== true || Number(u.roblox.id) !== Number(robloxId)) return
-  if ((await db.incr(`nfc:${u.name}:${Math.floor(Date.now() / 60000)}`, 90)) > MAX_NOTIFY_PER_MIN) return
+  if (u.banned) return skip('akun diblokir')
+  if (!n?.on) return skip('"Aktifkan notifikasi" mati')
+  if (!isPremium(u)) return skip('Premium tidak aktif')
+  if (u.roblox?.verified !== true || Number(u.roblox.id) !== Number(robloxId)) return skip('Roblox belum terverifikasi atau tautannya beda')
+  if ((await db.incr(`nfc:${u.name}:${Math.floor(Date.now() / 60000)}`, 90)) > MAX_NOTIFY_PER_MIN) return skip('batas per menit')
   const place = [v.city, v.region, countryName(v.country)].filter(Boolean).join(', ') || 'Tidak diketahui'
   const embed = {
     title: '👀 Akunmu baru dicek',
@@ -86,7 +91,9 @@ export async function notifyStalk(robloxId, v) {
   const jobs = []
   if (n.webhook) jobs.push(sendWebhook(n.webhook, { embeds: [embed] }))
   if (n.dm && u.discord?.id) jobs.push(sendDm(u.discord.id, { embeds: [embed] }))
-  await Promise.allSettled(jobs)
+  if (!jobs.length) return skip('tidak ada webhook atau DM yang aktif')
+  for (const r of await Promise.allSettled(jobs))
+    if (r.status === 'rejected') console.error('notif stalk gagal dikirim', r.reason?.status ?? r.reason?.message)
 }
 
 // Total dan daftar pencarian untuk akun Roblox milik pengguna, hanya sejak username itu disimpan

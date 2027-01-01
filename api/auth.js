@@ -847,6 +847,13 @@ async function setNotify(req, res, me) {
   if (dm && !me.discord?.id) return fail(res, 400, 'Tautkan dan verifikasi ID Discord dulu untuk notifikasi lewat DM.')
   if (on && !webhook && !dm) return fail(res, 400, 'Isi webhook atau aktifkan DM Discord dulu.')
 
+  if (body.test === true && !on) return fail(res, 400, 'Centang "Aktifkan notifikasi" dulu, baru kirim tes.')
+  // Pastikan cek akun Roblox ini bisa menemukan pemiliknya (tidak menimpa klaim yang sudah ada)
+  if (on) {
+    await db.set('rb:' + me.roblox.id, me.name, { nx: true })
+    if ((await db.get('rb:' + me.roblox.id)) !== me.name) return fail(res, 409, 'Akun Roblox ini tercatat di akun website lain. Hubungi owner.')
+  }
+
   // Webhook baru / tombol uji: kirim pesan contoh supaya salah isi ketahuan langsung
   const jobs = []
   if (webhook && (webhook !== old.webhook || body.test === true)) jobs.push(['webhook', sendWebhook(webhook, testEmbed(me))])
