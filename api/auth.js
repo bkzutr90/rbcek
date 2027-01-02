@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { timingSafeEqual } from 'node:crypto'
+import { resolveMx } from 'node:dns/promises'
 import { guard, isBot } from './_guard.js'
 import { db, dbReady } from './_db.js'
 import { mailReady, sendMail, EMAIL_RE } from './_mail.js'
@@ -697,12 +698,23 @@ async function mailCode(to, code, purpose) {
 
 const sameCode = (input, code) => { const a = Buffer.from(String(input || '').trim()), b = Buffer.from(code); return a.length === b.length && timingSafeEqual(a, b) }
 
+// Salah ketik yang sering terjadi. Sebagian domain ini benar-benar ada, jadi cek DNS saja tidak cukup.
+const SALAH_KETIK = /@(gmail\.(co|cok|con|cm|om|comm)|(gmial|gmai|gmal|gnail|gamil)\.com|yahoo\.(co|con|cok)|(hotmail|outlook)\.(co|con|cok))$/
+
+// false hanya bila domainnya pasti tidak bisa menerima email. Gangguan DNS tidak memblokir pengguna.
+async function domainHidup(email) {
+  try { return (await resolveMx(email.split('@')[1])).some((m) => m.exchange) } catch (e) {
+    return !['ENOTFOUND', 'ENODATA'].includes(e.code)
+  }
+}
+
 async function emailSend(req, res, me) {
   if (!me) return fail(res, 401, 'Masuk dulu.')
   if (!mailReady()) return fail(res, 503, 'Email belum diaktifkan di server.')
   const body = await readBody(req)
   const email = String(body.email || '').trim().toLowerCase()
   if (email.length > 100 || !EMAIL_RE.test(email)) return fail(res, 400, 'Email tidak valid.')
+  if (SALAH_KETIK.test(email) || !(await domainHidup(email))) return fail(res, 400, 'Alamat email sepertinya salah ketik. Cek bagian setelah @, misalnya gmail.com.')
   const owner = await db.get('em:' + email)
   if (owner && owner !== me.name) return fail(res, 409, 'Email ini sudah dipakai akun lain.')
   const code = newDigits()
