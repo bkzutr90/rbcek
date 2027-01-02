@@ -14,16 +14,17 @@ export async function findRobloxUser(username) {
   return found.data?.[0] ?? null
 }
 
-// Bio terbaru: Open Cloud dulu (kalau ROBLOX_API_KEY ada), cadangan users/v1. Mengembalikan string.
+// Semua teks bio dari dua sumber (Open Cloud dan users/v1), karena salah satunya bisa telat diperbarui.
 export async function fetchBio(id) {
-  if (process.env.ROBLOX_API_KEY) {
-    try {
-      const d = await get(`https://apis.roblox.com/cloud/v2/users/${Number(id)}`, { headers: { 'x-api-key': process.env.ROBLOX_API_KEY } })
-      if (typeof d.about === 'string') return d.about
-    } catch (e) { console.error('bio Open Cloud gagal', e.status ?? e.message) }
-  }
-  const d = await get(`https://users.roblox.com/v1/users/${Number(id)}`)
-  return String(d.description || '')
+  const n = Number(id)
+  const sumber = [get(`https://users.roblox.com/v1/users/${n}`).then((d) => String(d.description || ''))]
+  if (process.env.ROBLOX_API_KEY)
+    sumber.push(get(`https://apis.roblox.com/cloud/v2/users/${n}`, { headers: { 'x-api-key': process.env.ROBLOX_API_KEY } }).then((d) => String(d.about || '')))
+  const hasil = await Promise.allSettled(sumber)
+  for (const h of hasil) if (h.status === 'rejected') console.error('baca bio gagal', h.reason?.status ?? h.reason?.message)
+  const ok = hasil.filter((h) => h.status === 'fulfilled')
+  if (!ok.length) throw new Error('bio tidak terbaca')
+  return ok.map((h) => h.value).join('\n')
 }
 
 // Kode di bio dicocokkan tanpa spasi/huruf besar-kecil, jadi pengguna tidak perlu menulis persis
