@@ -21,7 +21,7 @@
 .infox-note b{display:block}
 .infox-note small{display:block;color:#c3c7ee;font-size:.9rem;white-space:pre-line}
 .infox a{display:flex;align-items:center;justify-content:center;gap:14px;max-width:360px;margin:auto;padding:13px 18px;border:1.5px solid #b9a6ff;border-radius:99px;background:linear-gradient(90deg,#5b3df5,#7c5cff);box-shadow:0 0 20px #7b5cff88;color:#fff;font-weight:700;text-decoration:none}
-.infox a img{width:24px;height:24px;filter:brightness(0) invert(1);padding-right:14px;border-right:1px solid #fff8}
+.infox a img{box-sizing:content-box;flex:none;width:30px;height:30px;object-fit:contain;filter:brightness(0) invert(1);padding-right:14px;border-right:1px solid #fff8}
 .infox a:hover{filter:brightness(1.15)}` }))
     const judul = (i.title.replace(/^fitur baru\s*:?\s*/i, '') || i.title).split(' ')
     const akhir = judul.length > 1 ? judul.pop() : ''
