@@ -199,7 +199,7 @@ function renderForgot(method = state.mailReady ? 'email' : 'discord') {
   if (!methods.length) return shell('Lupa', 'Atur ulang password', el('p', { className: 'muted', textContent: 'Reset password belum tersedia. Hubungi owner lewat halaman Bantuan.' }), foot)
   const tabs = el('nav', {}, ...methods.map(([m, label]) => el('button', { type: 'button', textContent: label, onclick: () => renderForgot(m) })))
   tabs.children[methods.findIndex(([m]) => m === method)]?.setAttribute('aria-pressed', 'true')
-  const user = el('input', { name: 'username', placeholder: 'Username akun ini', autocomplete: 'username', maxLength: 20, required: true, spellcheck: false, autocapitalize: 'none' })
+  const user = el('input', { name: 'username', placeholder: method === 'email' ? 'Username atau email akun ini' : 'Username akun ini', autocomplete: 'username', maxLength: method === 'email' ? 254 : 20, required: true, spellcheck: false, autocapitalize: 'none' })
   const btn = el('button', { textContent: 'Kirim link reset' })
   const form = el('form', {}, user, btn)
   const target = method === 'email' ? 'email yang sudah diverifikasi' : 'DM Discord yang tertaut'

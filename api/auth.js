@@ -766,8 +766,10 @@ async function resetLink(req, res) {
 // Reset password: link sekali pakai dikirim ke email atau DM Discord
 async function forgot(req, res) {
   const body = await readBody(req)
-  const name = String(body.username || '').trim().toLowerCase()
   const method = body.method === 'discord' ? 'discord' : 'email'
+  let name = String(body.username || '').trim().toLowerCase()
+  // Tab email juga menerima alamat email terdaftar: cari username pemiliknya
+  if (method === 'email' && name.includes('@')) name = (await db.get('em:' + name)) || ''
   if (method === 'email' && !mailReady()) return fail(res, 503, 'Reset lewat email belum diaktifkan di server.')
   if (method === 'discord' && !botReady()) return fail(res, 503, 'Reset lewat Discord belum diaktifkan di server.')
   const u = await loadUser(name)
