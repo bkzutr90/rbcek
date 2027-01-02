@@ -1110,8 +1110,10 @@ async function botWatch(req, res) {
     await Promise.allSettled(me.watch.map(async (w) => {
       const now = await snapshot(w.id, src, me)
       const { notes, next } = diff(w, now, me.watchTypes)
-      // Rincian nama ditaruh di akhir, jadi baris jumlah tetap terkirim walau nama gagal dimuat
-      notes.push(...await friendChanges(me.name, w, now.friends, me.watchTypes).catch((e) => { console.error('pantau teman gagal', e.message); return [] }))
+      const names = await friendChanges(me.name, w, now.friends, me.watchTypes).catch((e) => { console.error('pantau teman gagal', e.message); return [] })
+      // Nama ditaruh tepat di bawah baris jumlah teman
+      const at = notes.findIndex((n) => n.startsWith('👥'))
+      notes.splice(at < 0 ? notes.length : at + 1, 0, ...names)
       if (notes.length) {
         await record(me, w.id, next.name, notes, send)
         if (me.watchMode !== 'daily') sent++

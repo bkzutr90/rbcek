@@ -3,6 +3,7 @@
 import { fetchPresence, fetchCloudUser } from './user.js'
 import { db } from './_db.js'
 import { isHidden } from './_hide.js'
+import { cloudReady, cloudFriends } from './_cloud.js'
 
 const get = (url) => fetch(url, { signal: AbortSignal.timeout(6000) }).then((r) => (r.ok ? r.json() : Promise.reject(new Error('Roblox HTTP ' + r.status + ' ' + url.split('?')[0]))))
 const safe = (p) => p.catch((e) => { console.error('pantau: data gagal', e.status ?? e.message); return null })
@@ -80,10 +81,18 @@ export function diff(old, now, types = WATCH_TYPES) {
 // ---------- siapa yang ditambah / hilang dari daftar teman ----------
 const MAX_NAMES = 10
 
-// ID -1 (akun tersembunyi) dibuang
-const friendIds = async (id) => ((await get(`https://friends.roblox.com/v1/users/${id}/friends`)).data || []).map((f) => f.id).filter((x) => x > 0)
+// Sumber sama dengan tombol "Daftar teman": Open Cloud dulu, cadangan endpoint publik. ID -1 (akun tersembunyi) dibuang.
+async function friendIds(id) {
+  if (cloudReady()) {
+    const list = await safe(cloudFriends(id, { fresh: true }))
+    if (list?.length) return list.map((f) => f.id).filter((x) => x > 0)
+  }
+  return ((await get(`https://friends.roblox.com/v1/users/${id}/friends`)).data || []).map((f) => f.id).filter((x) => x > 0)
+}
 
-async function friendLines(label, ids) {
+const escape = (s) => s.replace(/([\\*_~`|>@])/g, '\\$1')
+
+async function friendLines(text, ids) {
   if (!ids.length) return []
   const shown = ids.slice(0, MAX_NAMES)
   const r = await safe(fetch('https://users.roblox.com/v1/users', {
@@ -93,10 +102,10 @@ async function friendLines(label, ids) {
   const users = new Map((r?.data || []).map((u) => [u.id, u]))
   const lines = shown.map((id) => {
     const u = users.get(id)
-    const who = u ? `**@${u.name}** (${u.displayName.replace(/([\\*_~`|>@])/g, '\\$1')})` : 'nama gagal dimuat'
-    return `${label}: ${who} <https://www.roblox.com/users/${id}/profile>`
+    const who = u ? `**@${u.name}** (${escape(u.displayName)})` : 'nama gagal dimuat'
+    return `${text} ${who} <https://www.roblox.com/users/${id}/profile>`
   })
-  if (ids.length > shown.length) lines.push(`${label}: dan ${ids.length - shown.length} lainnya`)
+  if (ids.length > shown.length) lines.push(`${text} ${ids.length - shown.length} akun lainnya`)
   return lines
 }
 
@@ -106,16 +115,21 @@ export async function friendChanges(owner, old, count, types = WATCH_TYPES) {
   const key = `wfriends:${owner}:${old.id}`
   const saved = await db.get(key).then((v) => (v ? JSON.parse(v) : null)).catch(() => null)
   if (saved && saved.count === count && old.friends === count) return []
+  const changed = old.friends !== undefined && old.friends !== count
+  const unknown = changed ? ['ℹ️ nama temannya belum bisa diketahui untuk perubahan ini'] : []
   const ids = await safe(friendIds(old.id))
-  if (!ids) return []
+  // Daftar kosong padahal jumlahnya ada = gagal dibaca, jangan disimpan
+  if (!ids || (!ids.length && count > 0)) return unknown
   await db.set(key, JSON.stringify({ count, ids }), { ex: 90 * 86400 })
   // Simpanan yang tidak cocok dengan data lama dianggap basi, jadi tidak dibandingkan
-  if (!saved || saved.count !== old.friends) return []
+  if (!saved || saved.count !== old.friends) return unknown
   const before = new Set(saved.ids), after = new Set(ids)
-  return [
-    ...(await friendLines('➕ teman baru', ids.filter((x) => !before.has(x)))),
-    ...(await friendLines('➖ tidak berteman lagi', saved.ids.filter((x) => !after.has(x)))),
+  const who = `**${escape(old.name)}**`
+  const lines = [
+    ...(await friendLines(`➕ ${who} telah berteman dengan`, ids.filter((x) => !before.has(x)))),
+    ...(await friendLines(`➖ ${who} tidak lagi berteman dengan`, saved.ids.filter((x) => !after.has(x)))),
   ]
+  return lines.length ? lines : unknown
 }
 
 // ---------- riwayat perubahan dan ringkasan harian ----------

@@ -35,9 +35,9 @@ end
 return list
 `
 
-export async function cloudFriends(userId) {
+export async function cloudFriends(userId, { fresh = false } = {}) {
   const hit = cache.get(userId)
-  if (hit && Date.now() - hit.time < 300000) return hit.list
+  if (!fresh && hit && Date.now() - hit.time < 300000) return hit.list
 
   const { UNIVERSE_ID, PLACE_ID } = process.env
   let task = await call(`${BASE}universes/${UNIVERSE_ID}/places/${PLACE_ID}/luau-execution-session-tasks`, {
