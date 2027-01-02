@@ -27,5 +27,6 @@ export async function fetchBio(id) {
   return ok.map((h) => h.value).join('\n')
 }
 
-// Kode di bio dicocokkan tanpa spasi/huruf besar-kecil, jadi pengguna tidak perlu menulis persis
-export const bioHasCode = (bio, code) => String(bio).replace(/\s+/g, '').toUpperCase().includes(String(code).replace(/\s+/g, '').toUpperCase())
+// Kode dicocokkan dari huruf & angka saja, jadi spasi, ||, *, atau tanda hubung lain tidak membuat gagal
+const polos = (s) => String(s).toUpperCase().replace(/[^A-Z0-9]/g, '')
+export const bioHasCode = (bio, code) => polos(bio).includes(polos(code))
