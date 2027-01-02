@@ -36,7 +36,7 @@
       ...(tebal ? [make('div', { className: 'infox-note' }, make('em', { textContent: '👑', ariaHidden: 'true' }),
         make('div', {}, make('b', { textContent: tebal }), make('small', { textContent: kecil.join('\n') })))] : []),
       make('a', { href: 'https://discord.gg/NE3Pnd8Qed', target: '_blank', rel: 'noopener' },
-        make('img', { src: '/discord.svg', alt: '' }), 'Lihat semua di Discord →'))
+        make('img', { src: '/discord.svg', alt: '' }), 'Lihat semua →'))
     ;(document.querySelector('main .visitors') || footer).before(box)
   } catch {} // gagal: halaman tetap normal
 })()
