@@ -4,7 +4,7 @@ import { fetchPresence, fetchCloudUser } from './user.js'
 import { db } from './_db.js'
 import { isHidden } from './_hide.js'
 
-const get = (url) => fetch(url, { signal: AbortSignal.timeout(6000) }).then((r) => (r.ok ? r.json() : Promise.reject(new Error('Roblox HTTP ' + r.status))))
+const get = (url) => fetch(url, { signal: AbortSignal.timeout(6000) }).then((r) => (r.ok ? r.json() : Promise.reject(new Error('Roblox HTTP ' + r.status + ' ' + url.split('?')[0]))))
 const safe = (p) => p.catch((e) => { console.error('pantau: data gagal', e.status ?? e.message); return null })
 
 // Status online dan avatar diambil sekaligus untuk semua akun, supaya hemat permintaan
