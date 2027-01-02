@@ -5,8 +5,9 @@ import recent from './_h_recent.js'
 import hit from './_h_hit.js'
 import img from './_h_img.js'
 import v1 from './_apikey.js'
+import info from './_h_info.js'
 
-const handlers = { token, recent, hit, img, v1 }
+const handlers = { token, recent, hit, img, v1, info }
 
 export default async function handler(req, res) {
   const fn = String(req.query.fn || '')

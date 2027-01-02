@@ -12,6 +12,7 @@ import tako from './api/tako.js'
 import users from './api/users.js'
 import discord from './api/discord.js'
 import v1 from './api/_apikey.js'
+import info from './api/_h_info.js'
 import { resolve } from 'node:path'
 
 // Menjalankan /api/user saat `npm run dev` (di Vercel otomatis jadi function)
@@ -29,7 +30,7 @@ const devApi = {
   configurePreviewServer(server) { server.middlewares.use(adminRoute) },
   configureServer(server) {
     server.middlewares.use(adminRoute)
-    for (const [path, handler] of [['/api/user', user], ['/api/list', list], ['/api/recent', recent], ['/api/hit', hit], ['/api/stats', stats], ['/api/ip', ip], ['/api/img', img], ['/api/token', token], ['/api/auth', auth], ['/api/tako', tako], ['/api/users', users], ['/api/discord', discord], ['/api/v1/cek', v1]])
+    for (const [path, handler] of [['/api/user', user], ['/api/list', list], ['/api/recent', recent], ['/api/hit', hit], ['/api/stats', stats], ['/api/ip', ip], ['/api/img', img], ['/api/token', token], ['/api/auth', auth], ['/api/tako', tako], ['/api/users', users], ['/api/discord', discord], ['/api/v1/cek', v1], ['/api/info', info]])
     server.middlewares.use(path, (req, res) => {
       req.query = Object.fromEntries(new URL(req.url, 'http://x').searchParams)
       res.status = (c) => ((res.statusCode = c), res)
@@ -45,7 +46,7 @@ const devApi = {
 export default defineConfig(({ mode }) => {
   // Membaca .env agar kunci Open Cloud tersedia untuk api/ saat dev
   const env = loadEnv(mode, process.cwd(), '')
-  for (const key of ['ROBLOX_API_KEY', 'UNIVERSE_ID', 'PLACE_ID', 'OWNER_KEY', 'API_SECRET', 'TAKO_API_KEY', 'TAKO_USERNAME', 'DISCORD_BOT_TOKEN', 'DISCORD_CLIENT_ID', 'DISCORD_CLIENT_SECRET', 'DISCORD_MIN_AGE_DAYS', 'SIGNUP_WEBHOOK_URL', 'REDEEM_WEBHOOK_URL', 'TURNSTILE_SITE_KEY', 'TURNSTILE_SECRET_KEY', 'ALERT_WEBHOOK_URL', 'BACKUP_WEBHOOK_URL', 'BACKUP_KEY', 'SUPPORT_WEBHOOK_URL', 'PREMIUM_WEBHOOK_URL', 'OWNER_USERNAME', 'BOT_SECRET'])
+  for (const key of ['ROBLOX_API_KEY', 'UNIVERSE_ID', 'PLACE_ID', 'OWNER_KEY', 'API_SECRET', 'TAKO_API_KEY', 'TAKO_USERNAME', 'DISCORD_BOT_TOKEN', 'DISCORD_CLIENT_ID', 'DISCORD_CLIENT_SECRET', 'DISCORD_MIN_AGE_DAYS', 'SIGNUP_WEBHOOK_URL', 'REDEEM_WEBHOOK_URL', 'TURNSTILE_SITE_KEY', 'TURNSTILE_SECRET_KEY', 'ALERT_WEBHOOK_URL', 'BACKUP_WEBHOOK_URL', 'BACKUP_KEY', 'SUPPORT_WEBHOOK_URL', 'PREMIUM_WEBHOOK_URL', 'OWNER_USERNAME', 'BOT_SECRET', 'DISCORD_INFO_CHANNEL_ID'])
     process.env[key] ||= env[key] || ''
   return {
     plugins: [devApi],
